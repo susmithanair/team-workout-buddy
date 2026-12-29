@@ -1,0 +1,507 @@
+import { describe, expect, it } from 'vitest'
+import { DEMO_TEAM, EMPTY_TEAM, isDemoTeam } from '../data/demo.ts'
+import { decodeTeamHash, encodeTeam } from '../lib/share.ts'
+import { exercises } from './catalog.ts'
+import { addDays, allSlots, compileSession, emphasisFor, primaryMuscles } from './planner.ts'
+import { buildGroupRecap } from './recap.ts'
+import { assignmentToPlan, removeMemberFromBuddyGroups } from './groups.ts'
+import { recommendDayPlan, recommendWeekPlan } from './recommender.ts'
+import { mergeCatalog } from './library.ts'
+import { crewPreferenceScore, sortByMemberPreference } from './preferences.ts'
+import { isSafe, listSafeSwaps, resolveExercise } from './resolve.ts'
+import { prescribe } from './scaling.ts'
+import {
+  teamBackupSchema,
+  teamConfigSchema,
+  youtubeUrlSchema,
+  type CustomExercise,
+  type Focus,
+  type SessionPlan,
+  type TeamSettings,
+} from '../types/workout.ts'
+
+const focuses: Focus[] = ['full_body', 'upper_lower', 'push_pull_legs', 'circuit']
+
+describe('date navigation', () => {
+  it('moves backward across month and year boundaries', () => {
+    expect(addDays('2027-01-01', -1)).toBe('2026-12-31')
+    expect(addDays('2026-12-28', -1)).toBe('2026-12-27')
+  })
+})
+
+describe('compileSession', () => {
+  it('is deterministic for the same date and settings', () => {
+    const settings = DEMO_TEAM.settings
+    const first = compileSession(exercises, settings, '2026-06-15')
+    const second = compileSession(exercises, settings, '2026-06-15')
+    expect(second).toEqual(first)
+  })
+
+  it('keeps default plans unchanged and supports deterministic per-day variations', () => {
+    const settings = DEMO_TEAM.settings
+    const date = '2026-06-15'
+    const baseline = compileSession(exercises, settings, date)
+    expect(compileSession(exercises, settings, date, 0)).toEqual(baseline)
+    expect(compileSession(exercises, settings, date, 1)).toEqual(
+      compileSession(exercises, settings, date, 1),
+    )
+    const variations = Array.from({ length: 8 }, (_, index) =>
+      allSlots(compileSession(exercises, settings, date, index + 1)).map((slot) => slot.exerciseId).join('|'),
+    )
+    expect(new Set(variations).size).toBeGreaterThan(1)
+
+    const variation = 1
+    const overriddenToday = compileSession(exercises, settings, date, variation)
+    const nextDay = compileSession(exercises, settings, addDays(date, 1), 0, { [date]: variation })
+    const nextMuscles = new Set(primaryMuscles(nextDay, exercises))
+    expect(primaryMuscles(overriddenToday, exercises).filter((muscle) => nextMuscles.has(muscle))).toEqual([])
+  })
+
+  it('builds a shorter main session for 20 minutes than for 60', () => {
+    const base: TeamSettings = { daysPerWeek: 3, durationMinutes: 20, focus: 'full_body' }
+    const shortPlan = compileSession(exercises, base, '2026-06-15')
+    const longPlan = compileSession(
+      exercises,
+      { ...base, durationMinutes: 60 },
+      '2026-06-15',
+    )
+    const shortMain = shortPlan.mainBlocks.flatMap((block) => block.items)
+    const longMain = longPlan.mainBlocks.flatMap((block) => block.items)
+    expect(shortMain).toHaveLength(3)
+    expect(longMain).toHaveLength(6)
+    expect(shortPlan.warmup).toHaveLength(2)
+    expect(longPlan.finisher).toHaveLength(2)
+  })
+
+  it('rotates push, pull, and leg days', () => {
+    const settings: TeamSettings = { daysPerWeek: 3, durationMinutes: 30, focus: 'push_pull_legs' }
+    const labels = [0, 1, 2].map((offset) =>
+      emphasisFor(settings, addDays('2026-01-01', offset)),
+    )
+    expect(new Set(labels).size).toBe(3)
+  })
+
+  it('avoids repeating heavy main-muscle groups on consecutive days', () => {
+    for (const focus of focuses) {
+      for (const durationMinutes of [30, 45, 60] as const) {
+        const settings: TeamSettings = { daysPerWeek: 4, durationMinutes, focus }
+        for (let offset = 0; offset < 8; offset += 1) {
+          const date = addDays('2026-06-01', offset)
+          const today = compileSession(exercises, settings, date)
+          const tomorrow = compileSession(exercises, settings, addDays(date, 1))
+          const todayMuscles = new Set(primaryMuscles(today, exercises))
+          const overlap = primaryMuscles(tomorrow, exercises).filter((muscle) =>
+            todayMuscles.has(muscle),
+          )
+          expect(overlap, `${focus} ${durationMinutes} ${date}`).toEqual([])
+        }
+      }
+    }
+  })
+
+  it('steps across month boundaries', () => {
+    expect(addDays('2026-01-31', 1)).toBe('2026-02-01')
+  })
+})
+
+describe('recommendations', () => {
+  it('honors weekday focus overrides, including rest days', () => {
+    const settings: TeamSettings = {
+      ...DEMO_TEAM.settings,
+      weekdayFocus: { mon: 'rest', tue: 'lower' },
+    }
+    const rest = recommendDayPlan({ catalog: exercises, settings, date: '2026-12-28' })
+    const lower = recommendDayPlan({ catalog: exercises, settings, date: '2026-12-29' })
+    const lowerPatterns = new Set(['squat', 'hinge', 'lunge', 'core'])
+
+    expect(rest.plan.emphasis).toBe('Rest day')
+    expect(allSlots(rest.plan)).toHaveLength(0)
+    expect(lower.plan.emphasis).toBe('Lower body')
+    expect(allSlots(lower.plan).filter((slot) => slot.section === 'main').every((slot) => {
+      const exercise = exercises.find((candidate) => candidate.id === slot.exerciseId)
+      return exercise && lowerPatterns.has(exercise.pattern)
+    })).toBe(true)
+  })
+
+  it('returns deterministic recommendations for identical inputs', () => {
+    const input = {
+      catalog: exercises,
+      settings: DEMO_TEAM.settings,
+      date: '2026-12-28',
+      preferencesByMember: {
+        'demo-alex': { 'push-up': 'favorite' as const },
+      },
+    }
+
+    expect(recommendDayPlan(input)).toEqual(recommendDayPlan(input))
+    expect(recommendWeekPlan({
+      catalog: exercises,
+      settings: DEMO_TEAM.settings,
+      anchorDate: '2026-12-28',
+    })).toEqual(recommendWeekPlan({
+      catalog: exercises,
+      settings: DEMO_TEAM.settings,
+      anchorDate: '2026-12-28',
+    }))
+  })
+
+  it('omits explicitly excluded movements from recommendations', () => {
+    const excludedExercise = exercises[0]
+    if (!excludedExercise) throw new Error('missing exercise')
+    const result = recommendDayPlan({
+      catalog: exercises,
+      settings: {
+        ...DEMO_TEAM.settings,
+        excludedExerciseIds: [excludedExercise.id],
+      },
+      date: '2026-12-28',
+    })
+
+    expect(allSlots(result.plan).some((slot) => slot.exerciseId === excludedExercise.id)).toBe(false)
+  })
+
+  it('keeps joint exclusions hard even when an unsafe exercise is preferred', () => {
+    const programmed = exercises.find((exercise) => exercise.jointFlags.includes('shoulder'))
+    if (!programmed) throw new Error('missing shoulder-flagged exercise')
+    const alternative = exercises.find(
+      (exercise) => exercise.pattern === programmed.pattern
+        && !exercise.jointFlags.includes('shoulder')
+        && exercise.equipment === 'bodyweight',
+    )
+    if (!alternative) throw new Error('missing safe alternative')
+    const member = {
+      ...DEMO_TEAM.roster[0]!,
+      excludedJoints: ['shoulder'],
+    }
+    const result = resolveExercise(programmed, member, [programmed, alternative], undefined, {
+      [member.id]: { [programmed.id]: 'favorite', [alternative.id]: 'avoid' },
+    })
+
+    expect(result.exercise?.id).toBe(alternative.id)
+    if (!result.exercise) throw new Error('joint exclusion was not resolved')
+    expect(isSafe(result.exercise, member)).toBe(true)
+  })
+
+  it('reduces session duration after a recent high-effort or sore check-in', () => {
+    const member = DEMO_TEAM.roster[0]
+    if (!member) throw new Error('missing member')
+    const input = {
+      catalog: exercises,
+      settings: { ...DEMO_TEAM.settings, durationMinutes: 60 as const },
+      date: '2026-12-28',
+      members: [member],
+    }
+    const normal = recommendDayPlan(input)
+    const fatigued = recommendDayPlan({
+      ...input,
+      recentCheckIns: [{
+        id: 'checkin',
+        date: '2026-12-27',
+        memberId: member.id,
+        memberName: member.name,
+        completed: true,
+        rpe: 9,
+        soreness: 4,
+        note: '',
+        savedAt: '2026-12-27T18:00:00.000Z',
+      }],
+    })
+
+    expect(allSlots(fatigued.plan).filter((slot) => slot.section === 'main').length)
+      .toBeLessThan(allSlots(normal.plan).filter((slot) => slot.section === 'main').length)
+    expect(fatigued.conflicts[0]).toContain('volume reduced')
+  })
+
+  it('preserves pinned days during week re-recommendation', () => {
+    const pinned: SessionPlan = {
+      date: '2026-12-28',
+      emphasis: 'Pinned crew session',
+      warmup: [],
+      mainBlocks: [],
+      finisher: [],
+    }
+    const assigned: SessionPlan = {
+      ...pinned,
+      date: '2026-12-29',
+      emphasis: 'Assigned crew session',
+    }
+    const result = recommendWeekPlan({
+      catalog: exercises,
+      settings: DEMO_TEAM.settings,
+      anchorDate: '2026-12-28',
+      days: 2,
+      pinnedPlans: { '2026-12-28': pinned },
+      overriddenPlans: { '2026-12-29': assigned },
+    })
+
+    expect(result.days[0]?.plan).toEqual(pinned)
+    expect(result.days[0]?.pinned).toBe(true)
+    expect(result.days[1]?.plan).toEqual(assigned)
+    expect(result.days[1]?.overridden).toBe(true)
+  })
+})
+
+describe('member scaling', () => {
+  const settings: TeamSettings = { daysPerWeek: 3, durationMinutes: 45, focus: 'full_body' }
+
+  it('keeps each demo profile on safe exercises', () => {
+    const plan = compileSession(exercises, settings, '2026-06-02')
+    for (const member of DEMO_TEAM.roster) {
+      for (const slot of allSlots(plan)) {
+        const programmed = exercises.find((exercise) => exercise.id === slot.exerciseId)
+        expect(programmed).toBeTruthy()
+        if (!programmed) continue
+        const resolved = resolveExercise(programmed, member, exercises)
+        expect(resolved.status).toBe('ready')
+        expect(resolved.exercise).not.toBeNull()
+        if (resolved.exercise) expect(isSafe(resolved.exercise, member)).toBe(true)
+      }
+    }
+  })
+
+  it('blocks an unsafe movement when no safe alternative is available', () => {
+    const programmed = exercises.find((exercise) => exercise.jointFlags.length > 0)
+    if (!programmed) throw new Error('missing exercise with joint flags')
+    const member = {
+      ...DEMO_TEAM.roster[0]!,
+      equipment: 'bodyweight' as const,
+      excludedJoints: [...new Set(programmed.jointFlags)],
+    }
+
+    const result = resolveExercise(programmed, member, [programmed])
+
+    expect(result.status).toBe('blocked')
+    expect(result.exercise).toBeNull()
+    expect(result.reason).toContain('Skip this exercise')
+  })
+
+  it('resolves assigned exercises against each member safety profile', () => {
+    const programmed = exercises.find((exercise) => exercise.jointFlags.length > 0)
+    if (!programmed) throw new Error('missing exercise with joint flags')
+    const assignment = {
+      id: 'assignment-one',
+      groupId: 'group-one',
+      date: '2026-12-28',
+      source: 'library' as const,
+      workoutTitle: 'Crew workout',
+      exerciseIds: [programmed.id],
+    }
+    const assignedPlan = assignmentToPlan(assignment, exercises)
+    const slot = allSlots(assignedPlan)[0]
+    if (!slot) throw new Error('assignment did not create a slot')
+    const unsafeMember = {
+      ...DEMO_TEAM.roster[0]!,
+      equipment: programmed.equipment,
+      excludedJoints: [...new Set(programmed.jointFlags)],
+    }
+    const safeMember = { ...unsafeMember, excludedJoints: [] }
+
+    expect(resolveExercise(programmed, unsafeMember, [programmed]).status).toBe('blocked')
+    expect(resolveExercise(programmed, safeMember, [programmed]).status).toBe('ready')
+  })
+
+  it('drops a main set when the group trains five or more days', () => {
+    const exercise = exercises[0]
+    if (!exercise) throw new Error('missing exercise')
+    const member = DEMO_TEAM.roster[1]
+    if (!member) throw new Error('missing member')
+    const fewerDays = prescribe(exercise, member, settings, 'main')
+    const moreDays = prescribe(
+      exercise,
+      member,
+      { ...settings, daysPerWeek: 6 },
+      'main',
+    )
+    expect(moreDays.sets).toBeLessThan(fewerDays.sets)
+  })
+})
+
+describe('exercise library preferences', () => {
+  it('merges custom create, edit, clone, and deletion without mutating the base catalog', () => {
+    const baseExercise = exercises[0]
+    if (!baseExercise) throw new Error('missing base exercise')
+    const custom: CustomExercise = {
+      ...baseExercise,
+      id: 'custom-copy',
+      name: `${baseExercise.name} copy`,
+      source: 'custom',
+    }
+    const edited: CustomExercise = { ...custom, name: 'Edited movement' }
+    const customOverride: CustomExercise = {
+      ...baseExercise,
+      name: 'Custom version of built-in',
+      source: 'custom',
+    }
+    const originalBase = { ...baseExercise }
+
+    const merged = mergeCatalog(exercises, [edited, customOverride])
+
+    expect(merged.find((item) => item.id === custom.id)?.name).toBe('Edited movement')
+    expect(merged.find((item) => item.id === baseExercise.id)?.name).toBe('Custom version of built-in')
+    expect(mergeCatalog(exercises, []).some((item) => item.id === custom.id)).toBe(false)
+    expect(baseExercise).toEqual(originalBase)
+  })
+
+  it('filters avoided safe swaps by default while keeping them available behind the toggle', () => {
+    const programmed = exercises.find((exercise) => exercise.id === 'push-up')
+    const member = DEMO_TEAM.roster.find((candidate) => candidate.id === 'demo-jordan')
+    if (!programmed || !member) throw new Error('missing test exercise or member')
+    const allSafe = listSafeSwaps(programmed, programmed.id, member, exercises, {}, true)
+    const avoided = allSafe[0]?.exercise
+    if (!avoided) throw new Error('no safe alternative available')
+    const preferences = { [avoided.id]: 'avoid' as const }
+
+    expect(listSafeSwaps(programmed, programmed.id, member, exercises, preferences).some(
+      (option) => option.exercise.id === avoided.id,
+    )).toBe(false)
+    expect(listSafeSwaps(programmed, programmed.id, member, exercises, preferences, true).some(
+      (option) => option.exercise.id === avoided.id,
+    )).toBe(true)
+    expect(resolveExercise(programmed, member, exercises, undefined, {
+      [member.id]: { [programmed.id]: 'avoid' },
+    }).exercise?.id).not.toBe(programmed.id)
+  })
+
+  it('ranks favorites above neutral and avoided exercises', () => {
+    const entries = exercises.filter((exercise) =>
+      ['push-up', 'knee-push-up', 'incline-push-up'].includes(exercise.id),
+    )
+    const preferences = {
+      'demo-jordan': {
+        'push-up': 'avoid' as const,
+        'knee-push-up': 'favorite' as const,
+      },
+    }
+    const ranked = sortByMemberPreference(entries, preferences['demo-jordan'] ?? {})
+
+    expect(ranked[0]?.id).toBe('knee-push-up')
+    expect(ranked.at(-1)?.id).toBe('push-up')
+    expect(crewPreferenceScore(preferences, 'knee-push-up')).toBe(1)
+    expect(crewPreferenceScore(preferences, 'push-up')).toBe(-1)
+  })
+})
+
+describe('share links', () => {
+  it('starts with an empty roster and accepts it as valid team state', () => {
+    expect(EMPTY_TEAM.roster).toEqual([])
+    expect(teamConfigSchema.safeParse(EMPTY_TEAM).success).toBe(true)
+    expect(teamConfigSchema.safeParse({
+      ...DEMO_TEAM,
+      settings: {
+        ...DEMO_TEAM.settings,
+        weekdayFocus: { mon: 'rest', fri: 'conditioning' },
+        excludedExerciseIds: ['push-up'],
+      },
+    }).success).toBe(true)
+    expect(isDemoTeam(DEMO_TEAM)).toBe(true)
+    expect(isDemoTeam(EMPTY_TEAM)).toBe(false)
+  })
+
+  it('round-trips the demo team through a url-safe hash', () => {
+    const encoded = encodeTeam(DEMO_TEAM)
+    expect(encoded).toMatch(/^team=[A-Za-z0-9_-]+$/u)
+    const decoded = decodeTeamHash(`#${encoded}`)
+    expect(decoded).toEqual({ ok: true, team: DEMO_TEAM })
+  })
+
+  it('fails gracefully on a malformed hash', () => {
+    expect(decodeTeamHash('#team=@@@').ok).toBe(false)
+    expect(decodeTeamHash('#team=').ok).toBe(false)
+    expect(decodeTeamHash('').ok).toBe(false)
+    const incomplete = decodeTeamHash(`#team=${btoa('{"version":1}')}`)
+    expect(incomplete.ok).toBe(false)
+  })
+})
+
+describe('YouTube links and backups', () => {
+  it('accepts supported YouTube formats and rejects other hosts or paths', () => {
+    expect(youtubeUrlSchema.safeParse('https://www.youtube.com/watch?v=abc123').success).toBe(true)
+    expect(youtubeUrlSchema.safeParse('https://youtu.be/abc123').success).toBe(true)
+    expect(youtubeUrlSchema.safeParse('https://www.youtube.com/shorts/abc123').success).toBe(true)
+    expect(youtubeUrlSchema.safeParse('https://youtube.com/watch?v=abc123').success).toBe(false)
+    expect(youtubeUrlSchema.safeParse('https://www.youtube.com.evil.example/watch?v=abc123').success).toBe(false)
+    expect(youtubeUrlSchema.safeParse('http://youtu.be/abc123').success).toBe(false)
+  })
+
+  it('imports old team backups and validates optional versioned feature data', () => {
+    expect(teamBackupSchema.safeParse(DEMO_TEAM).success).toBe(true)
+    expect(teamBackupSchema.safeParse({
+      ...DEMO_TEAM,
+      dayOverrides: { '2026-12-28': 2 },
+      youtubeLinks: { 'push-up': 'https://youtu.be/abc123' },
+    }).success).toBe(true)
+    expect(teamBackupSchema.safeParse({
+      ...DEMO_TEAM,
+      youtubeLinks: { 'push-up': 'https://example.com/video' },
+    }).success).toBe(false)
+    expect(teamBackupSchema.safeParse({
+      ...DEMO_TEAM,
+      buddyGroups: [{
+        id: 'group-one',
+        name: 'Morning Crew',
+        memberIds: [DEMO_TEAM.roster[0]!.id],
+        focus: 'circuit',
+        durationMinutes: 30,
+        weekdayFocus: { mon: 'rest' },
+        excludedExerciseIds: ['push-up'],
+      }],
+      groupAssignments: [{
+        id: 'assignment-one',
+        groupId: 'group-one',
+        date: '2026-12-28',
+        source: 'library',
+        workoutTitle: 'Crew workout',
+        exerciseIds: ['push-up'],
+        note: 'Bring water',
+      }],
+    }).success).toBe(true)
+  })
+})
+
+describe('buddy groups', () => {
+  it('removes deleted members from every group without mutating the input', () => {
+    const groups = [
+      { id: 'morning', name: 'Morning', memberIds: ['a', 'b'] },
+      { id: 'evening', name: 'Evening', memberIds: ['b'] },
+    ]
+
+    expect(removeMemberFromBuddyGroups(groups, 'b')).toEqual([
+      { id: 'morning', name: 'Morning', memberIds: ['a'] },
+      { id: 'evening', name: 'Evening', memberIds: [] },
+    ])
+    expect(groups[0]?.memberIds).toEqual(['a', 'b'])
+  })
+})
+
+describe('group recap', () => {
+  it('includes the roster, effort, and a note', () => {
+    const member = DEMO_TEAM.roster[0]
+    if (!member) throw new Error('missing member')
+    const text = buildGroupRecap({
+      dateLabel: 'Mon, Jun 1',
+      settings: DEMO_TEAM.settings,
+      emphasis: 'Squat emphasis',
+      entries: [
+        {
+          member,
+          lines: ['Wall Chest Press — 3 x 8-12'],
+          log: {
+            id: 'log-1',
+            date: '2026-06-01',
+            memberId: member.id,
+            memberName: member.name,
+            completed: true,
+            rpe: 6,
+            soreness: 2,
+            note: 'Wrists felt fine',
+            savedAt: '2026-06-01T12:00:00.000Z',
+          },
+        },
+      ],
+    })
+    expect(text).toContain('Alex')
+    expect(text).toContain('RPE 6/10')
+    expect(text).toContain('Wrists felt fine')
+    expect(text).toContain('Wall Chest Press')
+  })
+})

@@ -1,0 +1,632 @@
+[
+  {
+    "id": "wall-chest-press",
+    "name": "Wall Chest Press",
+    "pattern": "push",
+    "muscles": ["chest", "shoulders"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder"],
+    "cue": "Stand an arm's length from a wall and press it away with a neutral wrist.",
+    "cuesByLevel": {
+      "beginner": "Keep the motion small and the shoulders away from the ears.",
+      "intermediate": "Step your feet farther from the wall so the press takes real effort.",
+      "scaled": "Lower slowly, pause at the wall, and keep the ribs stacked."
+    },
+    "swapIds": ["wall-press", "incline-push-up", "push-up", "db-floor-press"]
+  },
+  {
+    "id": "wall-press",
+    "name": "Wall Shoulder Press",
+    "pattern": "push",
+    "muscles": ["shoulders", "triceps"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder"],
+    "cue": "Face the wall, bend the elbows, and press tall without shrugging.",
+    "cuesByLevel": {
+      "beginner": "Stop the hands at about cheek height and keep the neck long.",
+      "intermediate": "Use a full range that still feels smooth at the shoulder.",
+      "scaled": "Pause overhead against the wall and lower for three counts."
+    },
+    "swapIds": ["db-shoulder-press", "wall-chest-press", "towel-pressdown"]
+  },
+  {
+    "id": "towel-pressdown",
+    "name": "Towel Pressdown",
+    "pattern": "push",
+    "muscles": ["triceps", "chest"],
+    "equipment": "bodyweight",
+    "jointFlags": ["elbow"],
+    "cue": "Hold a towel overhead and gently pull the ends apart as you straighten the elbows.",
+    "cuesByLevel": {
+      "beginner": "Use a light squeeze and a comfortable elbow bend.",
+      "intermediate": "Keep tension on the towel the whole way down.",
+      "scaled": "Slow the lowering and stop just short of locking the elbows hard."
+    },
+    "swapIds": ["db-overhead-extension", "wall-press", "wall-chest-press"]
+  },
+  {
+    "id": "push-up",
+    "name": "Push-up",
+    "pattern": "push",
+    "muscles": ["chest", "triceps"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder", "elbow", "wrist"],
+    "cue": "Body in one line, chest lowers between the hands, then press the floor away.",
+    "cuesByLevel": {
+      "beginner": "Drop to your knees if the hips start to sag.",
+      "intermediate": "Leave a couple of reps in the tank and keep the elbows about 45 degrees.",
+      "scaled": "Pause just above the floor and press without bouncing."
+    },
+    "swapIds": ["incline-push-up", "knee-push-up", "wall-chest-press", "db-floor-press", "bench-press"]
+  },
+  {
+    "id": "knee-push-up",
+    "name": "Knee Push-up",
+    "pattern": "push",
+    "muscles": ["chest", "triceps"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder", "wrist"],
+    "cue": "Knees down, hips forward, and the chest tracks between the hands.",
+    "cuesByLevel": {
+      "beginner": "Shorten the range if the wrists complain and keep the neck relaxed.",
+      "intermediate": "Move the knees farther back so the lever gets longer.",
+      "scaled": "Pause at the bottom and keep the ribs from flaring."
+    },
+    "swapIds": ["incline-push-up", "wall-chest-press", "push-up"]
+  },
+  {
+    "id": "incline-push-up",
+    "name": "Incline Push-up",
+    "pattern": "push",
+    "muscles": ["chest", "shoulders"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder", "wrist"],
+    "cue": "Hands on a sturdy counter or bench, body straight, press the surface away.",
+    "cuesByLevel": {
+      "beginner": "Use a higher surface so you can own every rep.",
+      "intermediate": "Lower the surface until the set feels steady but honest.",
+      "scaled": "Slow the lowering to three counts."
+    },
+    "swapIds": ["wall-chest-press", "knee-push-up", "push-up", "db-floor-press"]
+  },
+  {
+    "id": "db-floor-press",
+    "name": "Dumbbell Floor Press",
+    "pattern": "push",
+    "muscles": ["chest", "triceps"],
+    "equipment": "dumbbells",
+    "jointFlags": ["shoulder", "elbow"],
+    "cue": "Lie on the floor, upper arms rest lightly, then press the dumbbells over the chest.",
+    "cuesByLevel": {
+      "beginner": "Light dumbbells. The floor stops the elbows, so do not bounce off it.",
+      "intermediate": "Choose a weight you could pause for a second.",
+      "scaled": "Pause on the floor without losing tension, then press."
+    },
+    "swapIds": ["bench-press", "push-up", "incline-push-up", "db-shoulder-press"]
+  },
+  {
+    "id": "db-shoulder-press",
+    "name": "Dumbbell Shoulder Press",
+    "pattern": "push",
+    "muscles": ["shoulders", "triceps"],
+    "equipment": "dumbbells",
+    "jointFlags": ["shoulder", "elbow", "wrist"],
+    "cue": "Press the dumbbells from shoulder height until the biceps are near the ears.",
+    "cuesByLevel": {
+      "beginner": "Seated is fine. Keep the ribs down and the weights light.",
+      "intermediate": "Stop the set when the last rep would need a lean-back.",
+      "scaled": "Stand tall, lower to the shoulders, and skip the bounce."
+    },
+    "swapIds": ["wall-press", "db-overhead-extension", "db-floor-press"]
+  },
+  {
+    "id": "db-overhead-extension",
+    "name": "Dumbbell Overhead Extension",
+    "pattern": "push",
+    "muscles": ["triceps", "shoulders"],
+    "equipment": "dumbbells",
+    "jointFlags": ["elbow", "shoulder"],
+    "cue": "Hold one dumbbell overhead and bend the elbows to lower it behind the head.",
+    "cuesByLevel": {
+      "beginner": "Use two hands and a small range that the elbows like.",
+      "intermediate": "Keep the upper arms quiet while the forearms move.",
+      "scaled": "Full range, two-count lower, no swinging."
+    },
+    "swapIds": ["towel-pressdown", "db-shoulder-press", "wall-press"]
+  },
+  {
+    "id": "bench-press",
+    "name": "Barbell Bench Press",
+    "pattern": "push",
+    "muscles": ["chest", "triceps"],
+    "equipment": "full_gym",
+    "jointFlags": ["shoulder", "elbow", "wrist"],
+    "cue": "Feet planted, bar lowers to the chest, then press back over the shoulders.",
+    "cuesByLevel": {
+      "beginner": "Empty bar or a light load. A spotter or safety pins belong in the setup.",
+      "intermediate": "Leave one or two reps in reserve and keep the wrists stacked.",
+      "scaled": "Pause on the chest and press without bouncing the bar."
+    },
+    "swapIds": ["db-floor-press", "push-up", "incline-push-up"]
+  },
+  {
+    "id": "door-row",
+    "name": "Door Row",
+    "pattern": "pull",
+    "muscles": ["back", "biceps"],
+    "equipment": "bodyweight",
+    "jointFlags": ["elbow", "shoulder"],
+    "cue": "Hold a closed door or a sturdy towel anchor and pull the chest toward your hands.",
+    "cuesByLevel": {
+      "beginner": "Walk your feet in so the row feels manageable.",
+      "intermediate": "Lean back until the shoulders do the work, not a shrug.",
+      "scaled": "Pause with the shoulder blades together."
+    },
+    "swapIds": ["backpack-row", "towel-curl", "db-row", "lat-pulldown"]
+  },
+  {
+    "id": "backpack-row",
+    "name": "Backpack Row",
+    "pattern": "pull",
+    "muscles": ["back", "biceps"],
+    "equipment": "bodyweight",
+    "jointFlags": ["elbow"],
+    "cue": "Hinge, brace, and row a backpack or bag toward the hip.",
+    "cuesByLevel": {
+      "beginner": "Light bag. Keep the back quiet and the pull slow.",
+      "intermediate": "Add a book or two if the last reps are still easy.",
+      "scaled": "Pause at the hip and lower for three counts."
+    },
+    "swapIds": ["door-row", "db-row", "towel-curl"]
+  },
+  {
+    "id": "towel-curl",
+    "name": "Towel Curl",
+    "pattern": "pull",
+    "muscles": ["biceps", "back"],
+    "equipment": "bodyweight",
+    "jointFlags": ["elbow"],
+    "cue": "Stand on a towel, hold the ends, and curl against the tension.",
+    "cuesByLevel": {
+      "beginner": "Leave slack in the towel so the elbows stay comfortable.",
+      "intermediate": "Stand farther onto the towel for more tension.",
+      "scaled": "Slow lower, no swinging from the hips."
+    },
+    "swapIds": ["db-curl", "backpack-row", "door-row"]
+  },
+  {
+    "id": "db-row",
+    "name": "Dumbbell Row",
+    "pattern": "pull",
+    "muscles": ["back", "biceps"],
+    "equipment": "dumbbells",
+    "jointFlags": ["elbow", "low_back"],
+    "cue": "One hand braced, row the dumbbell toward the pocket, then lower with control.",
+    "cuesByLevel": {
+      "beginner": "Light weight and a flat back. Stop if the low back takes over.",
+      "intermediate": "Pause at the hip and keep the chest square.",
+      "scaled": "Heavier load only while the torso stays still."
+    },
+    "swapIds": ["lat-pulldown", "door-row", "backpack-row", "db-rear-delt"]
+  },
+  {
+    "id": "db-curl",
+    "name": "Dumbbell Curl",
+    "pattern": "pull",
+    "muscles": ["biceps", "back"],
+    "equipment": "dumbbells",
+    "jointFlags": ["elbow", "wrist"],
+    "cue": "Curl the dumbbells without swinging the torso.",
+    "cuesByLevel": {
+      "beginner": "Light dumbbells and a full stop at the bottom.",
+      "intermediate": "Keep the elbows under the shoulders.",
+      "scaled": "Three-count lower. Leave a rep in reserve."
+    },
+    "swapIds": ["towel-curl", "db-row", "db-rear-delt"]
+  },
+  {
+    "id": "db-rear-delt",
+    "name": "Dumbbell Rear Delt Raise",
+    "pattern": "pull",
+    "muscles": ["rear_delts", "back"],
+    "equipment": "dumbbells",
+    "jointFlags": ["shoulder"],
+    "cue": "Hinge slightly and raise the dumbbells out to the sides, thumbs up.",
+    "cuesByLevel": {
+      "beginner": "Tiny range and very light weights.",
+      "intermediate": "Stop the lift when the shoulders want to shrug.",
+      "scaled": "Pause at the top without turning it into a row."
+    },
+    "swapIds": ["door-row", "db-row", "lat-pulldown"]
+  },
+  {
+    "id": "lat-pulldown",
+    "name": "Lat Pulldown",
+    "pattern": "pull",
+    "muscles": ["back", "biceps"],
+    "equipment": "full_gym",
+    "jointFlags": ["elbow", "shoulder"],
+    "cue": "Pull the bar toward the upper chest while the ribs stay down.",
+    "cuesByLevel": {
+      "beginner": "Light stack. Drive the elbows down rather than yanking the bar.",
+      "intermediate": "Full reach at the top, smooth pull, no lean-back swing.",
+      "scaled": "Pause at the chest and control the return."
+    },
+    "swapIds": ["db-row", "door-row", "db-rear-delt"]
+  },
+  {
+    "id": "hip-hinge",
+    "name": "Hip Hinge",
+    "pattern": "hinge",
+    "muscles": ["hamstrings", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["hip", "low_back"],
+    "cue": "Soft knees, push the hips back, and keep the spine long.",
+    "cuesByLevel": {
+      "beginner": "Hands on the thighs. Only hinge as far as the back stays neutral.",
+      "intermediate": "Reach the hands toward the floor without rounding.",
+      "scaled": "Pause at the deepest easy hinge, then stand tall."
+    },
+    "swapIds": ["glute-bridge", "db-rdl", "barbell-rdl"]
+  },
+  {
+    "id": "glute-bridge",
+    "name": "Glute Bridge",
+    "pattern": "hinge",
+    "muscles": ["glutes", "hamstrings"],
+    "equipment": "bodyweight",
+    "jointFlags": ["hip"],
+    "cue": "Feet flat, drive through the heels, and pause with hips level.",
+    "cuesByLevel": {
+      "beginner": "Small lift. Ribs down so the low back does not arch hard.",
+      "intermediate": "Pause for a second at the top.",
+      "scaled": "Two-count pause, then lower without dropping."
+    },
+    "swapIds": ["hip-hinge", "db-rdl", "dead-bug"]
+  },
+  {
+    "id": "db-rdl",
+    "name": "Dumbbell Romanian Deadlift",
+    "pattern": "hinge",
+    "muscles": ["hamstrings", "glutes"],
+    "equipment": "dumbbells",
+    "jointFlags": ["hip", "low_back"],
+    "cue": "Dumbbells close to the legs, hips travel back, stop when the hamstrings catch.",
+    "cuesByLevel": {
+      "beginner": "Light dumbbells and a shorter hinge.",
+      "intermediate": "Feel the hamstrings load and stand without leaning back.",
+      "scaled": "Heavier pair only while the bar-path stays on the legs."
+    },
+    "swapIds": ["barbell-rdl", "hip-hinge", "glute-bridge"]
+  },
+  {
+    "id": "barbell-rdl",
+    "name": "Barbell Romanian Deadlift",
+    "pattern": "hinge",
+    "muscles": ["hamstrings", "glutes"],
+    "equipment": "full_gym",
+    "jointFlags": ["hip", "low_back", "shoulder"],
+    "cue": "Bar stays against the legs, hips back, then stand tall.",
+    "cuesByLevel": {
+      "beginner": "Empty bar or light plates. Range stops where the back stays long.",
+      "intermediate": "Leave a rep in reserve and keep the bar close.",
+      "scaled": "Controlled lower, strong pause in the hamstrings, smooth stand."
+    },
+    "swapIds": ["db-rdl", "hip-hinge", "glute-bridge"]
+  },
+  {
+    "id": "bodyweight-squat",
+    "name": "Bodyweight Squat",
+    "pattern": "squat",
+    "muscles": ["quads", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["knee", "hip", "ankle"],
+    "cue": "Sit between the hips, knees track over the toes, then stand.",
+    "cuesByLevel": {
+      "beginner": "Use a chair behind you and only go as low as you control.",
+      "intermediate": "Full range you can own, arms forward for balance.",
+      "scaled": "Pause just above the bottom and stand without bouncing."
+    },
+    "swapIds": ["box-squat", "goblet-squat", "glute-bridge", "hip-hinge"]
+  },
+  {
+    "id": "box-squat",
+    "name": "Box Squat",
+    "pattern": "squat",
+    "muscles": ["quads", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["knee", "hip"],
+    "cue": "Sit back to a bench, touch with control, then stand.",
+    "cuesByLevel": {
+      "beginner": "Higher seat. Do not drop onto it.",
+      "intermediate": "Light touch, then stand through the whole foot.",
+      "scaled": "Pause seated for a second without relaxing the brace."
+    },
+    "swapIds": ["bodyweight-squat", "wall-sit", "glute-bridge", "hip-hinge"]
+  },
+  {
+    "id": "wall-sit",
+    "name": "Wall Sit",
+    "pattern": "squat",
+    "muscles": ["quads", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["knee"],
+    "cue": "Back on the wall, thighs working, knees roughly over the ankles.",
+    "cuesByLevel": {
+      "beginner": "Higher hips and a shorter hold.",
+      "intermediate": "Thighs near parallel if the knees feel fine.",
+      "scaled": "Longer hold with quiet breathing and even feet."
+    },
+    "swapIds": ["box-squat", "glute-bridge", "hip-hinge"]
+  },
+  {
+    "id": "goblet-squat",
+    "name": "Goblet Squat",
+    "pattern": "squat",
+    "muscles": ["quads", "glutes"],
+    "equipment": "dumbbells",
+    "jointFlags": ["knee", "hip", "wrist"],
+    "cue": "Hold a dumbbell at the chest and sit between the hips.",
+    "cuesByLevel": {
+      "beginner": "Light dumbbell. Elbows inside the knees at the bottom.",
+      "intermediate": "A load you can pause with and stand smoothly.",
+      "scaled": "Pause below parallel only if the heels stay down."
+    },
+    "swapIds": ["back-squat", "bodyweight-squat", "db-rdl", "glute-bridge"]
+  },
+  {
+    "id": "back-squat",
+    "name": "Barbell Back Squat",
+    "pattern": "squat",
+    "muscles": ["quads", "glutes"],
+    "equipment": "full_gym",
+    "jointFlags": ["knee", "hip", "low_back", "shoulder"],
+    "cue": "Bar on the shelf of the back, brace, sit down, and stand through the midfoot.",
+    "cuesByLevel": {
+      "beginner": "Empty bar in a rack with safeties. Depth you control.",
+      "intermediate": "Leave one or two reps in reserve.",
+      "scaled": "Working sets with a clean brace and no bounce out of the hole."
+    },
+    "swapIds": ["goblet-squat", "box-squat", "barbell-rdl", "glute-bridge"]
+  },
+  {
+    "id": "reverse-lunge",
+    "name": "Reverse Lunge",
+    "pattern": "lunge",
+    "muscles": ["glutes", "quads"],
+    "equipment": "bodyweight",
+    "jointFlags": ["knee", "hip", "ankle"],
+    "cue": "Step back, lower the back knee, and push through the front foot to stand.",
+    "cuesByLevel": {
+      "beginner": "Small step and a short range. Hold a wall if you wobble.",
+      "intermediate": "Even steps, torso tall, knee tracks over the toes.",
+      "scaled": "Pause at the bottom and stand without a hop."
+    },
+    "swapIds": ["step-up", "split-squat", "glute-bridge", "hip-hinge"]
+  },
+  {
+    "id": "step-up",
+    "name": "Step-up",
+    "pattern": "lunge",
+    "muscles": ["quads", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["knee", "hip"],
+    "cue": "Whole foot on a sturdy step, drive up, then lower quietly.",
+    "cuesByLevel": {
+      "beginner": "Low step. The standing leg does the work, not a push off the floor.",
+      "intermediate": "A step that asks for balance without knee cave.",
+      "scaled": "Pause at the top and lower for three counts."
+    },
+    "swapIds": ["reverse-lunge", "split-squat", "glute-bridge", "box-squat"]
+  },
+  {
+    "id": "split-squat",
+    "name": "Dumbbell Split Squat",
+    "pattern": "lunge",
+    "muscles": ["quads", "glutes"],
+    "equipment": "dumbbells",
+    "jointFlags": ["knee", "hip"],
+    "cue": "Front foot planted, lower straight down, dumbbells at the sides.",
+    "cuesByLevel": {
+      "beginner": "Bodyweight first if the knee feels busy. Short range.",
+      "intermediate": "Light dumbbells and a vertical shin.",
+      "scaled": "Heavier only while the torso stays stacked."
+    },
+    "swapIds": ["reverse-lunge", "step-up", "goblet-squat", "glute-bridge"]
+  },
+  {
+    "id": "walking-lunge",
+    "name": "Walking Lunge",
+    "pattern": "lunge",
+    "muscles": ["quads", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["knee", "ankle"],
+    "cue": "Step forward, both knees bend, then bring the back foot through.",
+    "cuesByLevel": {
+      "beginner": "Short steps in a clear hallway.",
+      "intermediate": "Smooth steps and a tall chest.",
+      "scaled": "Slower steps with a brief pause each stride."
+    },
+    "swapIds": ["reverse-lunge", "step-up", "glute-bridge", "hip-hinge"]
+  },
+  {
+    "id": "dead-bug",
+    "name": "Dead Bug",
+    "pattern": "core",
+    "muscles": ["abs", "hip_flexors"],
+    "equipment": "bodyweight",
+    "jointFlags": [],
+    "cue": "Low back gently hovering toward the floor while opposite arm and leg reach.",
+    "cuesByLevel": {
+      "beginner": "Keep the knees bent and the reach short.",
+      "intermediate": "Longer reach without the back arching off the floor.",
+      "scaled": "Exhale as the limbs extend and move one side at a time."
+    },
+    "swapIds": ["heel-tap", "standing-side-bend", "bird-dog", "plank"]
+  },
+  {
+    "id": "standing-side-bend",
+    "name": "Standing Side Bend",
+    "pattern": "core",
+    "muscles": ["obliques", "abs"],
+    "equipment": "bodyweight",
+    "jointFlags": [],
+    "cue": "Stand tall and lean a few inches to the side, then return without twisting.",
+    "cuesByLevel": {
+      "beginner": "Hands on the hips and a small lean.",
+      "intermediate": "Reach one arm overhead only as far as the ribs stay quiet.",
+      "scaled": "Slow lean, pause, and stand back to center."
+    },
+    "swapIds": ["side-plank", "dead-bug", "heel-tap"]
+  },
+  {
+    "id": "bird-dog",
+    "name": "Bird Dog",
+    "pattern": "core",
+    "muscles": ["erectors", "glutes"],
+    "equipment": "bodyweight",
+    "jointFlags": ["wrist", "knee"],
+    "cue": "From hands and knees, reach the opposite arm and leg without rocking the hips.",
+    "cuesByLevel": {
+      "beginner": "Slide the foot along the floor instead of lifting it high.",
+      "intermediate": "Hold the reach for a second, hips square.",
+      "scaled": "Slower reaches and a hard pause before you switch."
+    },
+    "swapIds": ["dead-bug", "heel-tap", "standing-side-bend", "glute-bridge"]
+  },
+  {
+    "id": "heel-tap",
+    "name": "Heel Tap",
+    "pattern": "core",
+    "muscles": ["hip_flexors", "abs"],
+    "equipment": "bodyweight",
+    "jointFlags": [],
+    "cue": "On your back, knees bent, tap one heel at a time while the ribs stay down.",
+    "cuesByLevel": {
+      "beginner": "Small taps and a slow pace.",
+      "intermediate": "Reach the heel farther only if the low back stays easy.",
+      "scaled": "Alternate taps with a steady exhale."
+    },
+    "swapIds": ["dead-bug", "standing-side-bend", "bird-dog"]
+  },
+  {
+    "id": "plank",
+    "name": "Plank",
+    "pattern": "core",
+    "muscles": ["abs", "shoulders"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder", "wrist"],
+    "cue": "Forearms or hands under the shoulders, body a straight line, glutes lightly on.",
+    "cuesByLevel": {
+      "beginner": "Knees down if the hips sag. Hold only while you can breathe.",
+      "intermediate": "Full plank, ribs down, quiet neck.",
+      "scaled": "Longer hold without the low back dipping."
+    },
+    "swapIds": ["dead-bug", "side-plank", "standing-side-bend"]
+  },
+  {
+    "id": "side-plank",
+    "name": "Side Plank",
+    "pattern": "core",
+    "muscles": ["obliques", "shoulders"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder", "wrist"],
+    "cue": "Elbow under the shoulder, hips lifted, body in one side line.",
+    "cuesByLevel": {
+      "beginner": "Bottom knee down for support.",
+      "intermediate": "Hips forward, top hand on the hip.",
+      "scaled": "Hold, then switch sides for the same time."
+    },
+    "swapIds": ["standing-side-bend", "dead-bug", "plank"]
+  },
+  {
+    "id": "march-in-place",
+    "name": "March in Place",
+    "pattern": "conditioning",
+    "muscles": ["calves", "hips"],
+    "equipment": "bodyweight",
+    "jointFlags": ["hip"],
+    "cue": "Easy march, arms swinging, feet landing softly.",
+    "cuesByLevel": {
+      "beginner": "Low knees and a pace where you can talk.",
+      "intermediate": "Taller knees for the work interval.",
+      "scaled": "Drive the knees with purpose, then recover fully."
+    },
+    "swapIds": ["shadow-box", "jumping-jacks", "farmer-carry"]
+  },
+  {
+    "id": "jumping-jacks",
+    "name": "Jumping Jacks",
+    "pattern": "conditioning",
+    "muscles": ["cardio", "calves"],
+    "equipment": "bodyweight",
+    "jointFlags": ["ankle", "knee", "shoulder"],
+    "cue": "Jump the feet out and in while the arms travel overhead.",
+    "cuesByLevel": {
+      "beginner": "Step the feet out instead of jumping if impact is too much.",
+      "intermediate": "Steady rhythm, soft landings.",
+      "scaled": "Crisp jacks for the whole interval."
+    },
+    "swapIds": ["march-in-place", "shadow-box", "bike-intervals"]
+  },
+  {
+    "id": "shadow-box",
+    "name": "Shadow Box",
+    "pattern": "conditioning",
+    "muscles": ["shoulders", "cardio"],
+    "equipment": "bodyweight",
+    "jointFlags": ["shoulder"],
+    "cue": "Light punches in front of you, feet moving, shoulders relaxed.",
+    "cuesByLevel": {
+      "beginner": "Slow punches and a wide, easy stance.",
+      "intermediate": "Keep the hands up and the breath moving.",
+      "scaled": "Faster combinations, then shake the arms out."
+    },
+    "swapIds": ["march-in-place", "jumping-jacks", "farmer-carry"]
+  },
+  {
+    "id": "farmer-carry",
+    "name": "Farmer Carry",
+    "pattern": "conditioning",
+    "muscles": ["grip", "abs"],
+    "equipment": "dumbbells",
+    "jointFlags": ["wrist"],
+    "cue": "Heavy-enough dumbbells at the sides, walk tall for the interval.",
+    "cuesByLevel": {
+      "beginner": "Light dumbbells and a short walk.",
+      "intermediate": "Ribs down, shoulders level, no leaning.",
+      "scaled": "Heavier carry you can still set down with control."
+    },
+    "swapIds": ["march-in-place", "shadow-box", "db-row"]
+  },
+  {
+    "id": "mountain-climber",
+    "name": "Mountain Climber",
+    "pattern": "conditioning",
+    "muscles": ["abs", "cardio"],
+    "equipment": "bodyweight",
+    "jointFlags": ["wrist", "shoulder", "knee"],
+    "cue": "Plank position, drive one knee in at a time without bouncing the hips.",
+    "cuesByLevel": {
+      "beginner": "Slow steps. Hands on a counter if the wrists need a break.",
+      "intermediate": "A pace you can keep for the whole interval.",
+      "scaled": "Quicker knees with the shoulders stacked over the wrists."
+    },
+    "swapIds": ["march-in-place", "dead-bug", "shadow-box", "bike-intervals"]
+  },
+  {
+    "id": "bike-intervals",
+    "name": "Bike Intervals",
+    "pattern": "conditioning",
+    "muscles": ["aerobic", "quads"],
+    "equipment": "full_gym",
+    "jointFlags": ["knee", "hip"],
+    "cue": "Easy spin to warm up the legs, then a harder interval you can talk through in short words.",
+    "cuesByLevel": {
+      "beginner": "Low resistance and a smooth cadence.",
+      "intermediate": "A gear you can hold without rocking the torso.",
+      "scaled": "Hard interval, then an easy spin before the next piece."
+    },
+    "swapIds": ["march-in-place", "jumping-jacks", "shadow-box"]
+  }
+]
