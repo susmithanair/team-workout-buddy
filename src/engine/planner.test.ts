@@ -4,7 +4,7 @@ import { decodeTeamHash, encodeTeam } from '../lib/share.ts'
 import { exercises } from './catalog.ts'
 import { addDays, allSlots, compileSession, emphasisFor, primaryMuscles, weekStartMonday } from './planner.ts'
 import { buildGroupRecap } from './recap.ts'
-import { assignmentToPlan, removeMemberFromBuddyGroups } from './groups.ts'
+import { assignmentToPlan, manualWorkoutPlan, removeMemberFromBuddyGroups, trainingDaysForGroup } from './groups.ts'
 import { recommendDayPlan, recommendWeekPlan } from './recommender.ts'
 import { mergeCatalog } from './library.ts'
 import { crewPreferenceScore, sortByMemberPreference } from './preferences.ts'
@@ -13,6 +13,7 @@ import { prescribe } from './scaling.ts'
 import {
   teamBackupSchema,
   teamConfigSchema,
+  pinnedPlanStoreSchema,
   youtubeUrlSchema,
   type CustomExercise,
   type Focus,
@@ -90,15 +91,20 @@ describe('compileSession', () => {
     for (const focus of focuses) {
       for (const durationMinutes of [30, 45, 60] as const) {
         const settings: TeamSettings = { daysPerWeek: 4, durationMinutes, focus }
+        const plansByDate: Record<string, SessionPlan> = {}
+        let previousPlan: SessionPlan | undefined
         for (let offset = 0; offset < 8; offset += 1) {
           const date = addDays('2026-06-01', offset)
-          const today = compileSession(exercises, settings, date)
-          const tomorrow = compileSession(exercises, settings, addDays(date, 1))
-          const todayMuscles = new Set(primaryMuscles(today, exercises))
-          const overlap = primaryMuscles(tomorrow, exercises).filter((muscle) =>
-            todayMuscles.has(muscle),
-          )
-          expect(overlap, `${focus} ${durationMinutes} ${date}`).toEqual([])
+          const today = compileSession(exercises, settings, date, 0, {}, {}, { plansByDate })
+          plansByDate[date] = today
+          if (previousPlan) {
+            const previousMuscles = new Set(primaryMuscles(previousPlan, exercises))
+            const overlap = primaryMuscles(today, exercises).filter((muscle) =>
+              previousMuscles.has(muscle),
+            )
+            expect(overlap, `${focus} ${durationMinutes} ${date}`).toEqual([])
+          }
+          previousPlan = today
         }
       }
     }
@@ -126,6 +132,47 @@ describe('recommendations', () => {
       const exercise = exercises.find((candidate) => candidate.id === slot.exerciseId)
       return exercise && lowerPatterns.has(exercise.pattern)
     })).toBe(true)
+  })
+
+  it('leaves manual weekdays empty and skips their automatic recommendation', () => {
+    const settings: TeamSettings = {
+      ...DEMO_TEAM.settings,
+      weekdayFocus: { mon: 'manual' },
+    }
+    const recommendation = recommendDayPlan({
+      catalog: exercises,
+      settings,
+      date: '2026-12-28',
+    })
+    const week = recommendWeekPlan({
+      catalog: exercises,
+      settings,
+      anchorDate: '2026-12-28',
+    })
+
+    expect(recommendation.plan.emphasis).toBe('Manual workout')
+    expect(allSlots(recommendation.plan)).toHaveLength(0)
+    expect(recommendation.conflicts).toEqual([])
+    expect(week.days[0]?.plan.emphasis).toBe('Manual workout')
+  })
+
+  it('regenerates a day without reusing its current exercises when alternatives exist', () => {
+    const input = {
+      catalog: exercises,
+      settings: DEMO_TEAM.settings,
+      date: '2026-12-29',
+    }
+    const current = recommendDayPlan(input)
+    const currentIds = allSlots(current.plan).map((slot) => slot.exerciseId)
+    const regenerated = recommendDayPlan({
+      ...input,
+      variation: 1,
+      excludedExerciseIds: currentIds,
+      plansByDate: { [input.date]: current.plan },
+    })
+
+    expect(allSlots(regenerated.plan)).not.toHaveLength(0)
+    expect(allSlots(regenerated.plan).some((slot) => currentIds.includes(slot.exerciseId))).toBe(false)
   })
 
   it('returns deterministic recommendations for identical inputs', () => {
@@ -432,6 +479,46 @@ describe('YouTube links and backups', () => {
     expect(exercises.every((exercise) => youtubeUrlSchema.safeParse(exercise.youtubeUrl).success)).toBe(true)
   })
 
+  it('includes the new core exercises from the exercise update', () => {
+    expect(exercises).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: 'cable-crunches',
+        name: 'Cable Crunches',
+        youtubeUrl: 'https://www.youtube.com/watch?v=ToJeyhydUxU',
+        youtube_links: expect.arrayContaining([
+          expect.objectContaining({
+            title: 'Cable Crunch: Do It Right! – T-Nation',
+            url: 'https://www.youtube.com/watch?v=ToJeyhydUxU',
+            views: 1_300_000,
+            type: 'top_pick',
+          }),
+        ]),
+      }),
+      expect.objectContaining({
+        id: 'hanging-leg-raises',
+        name: 'Hanging Leg Raises',
+        youtubeUrl: 'https://www.youtube.com/watch?v=Pr1ieGZ5atk',
+        youtube_links: expect.arrayContaining([
+          expect.objectContaining({
+            title: 'Hanging Leg Raise | HOW-TO – ATHLEAN-X™',
+            url: 'https://www.youtube.com/watch?v=Pr1ieGZ5atk',
+            views: 1_600_000,
+            type: 'top_pick',
+          }),
+        ]),
+      }),
+    ]))
+  })
+
+  it('includes the expanded exercise catalog and its movement variations', () => {
+    expect(exercises).toHaveLength(442)
+    expect(exercises).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'ab-wheel-rollout' }),
+      expect.objectContaining({ id: 'pull-up-slow-eccentric' }),
+      expect.objectContaining({ id: 'sled-push' }),
+    ]))
+  })
+
   it('imports old team backups and validates optional versioned feature data', () => {
     expect(teamBackupSchema.safeParse(DEMO_TEAM).success).toBe(true)
     expect(teamBackupSchema.safeParse({
@@ -468,6 +555,43 @@ describe('YouTube links and backups', () => {
 })
 
 describe('buddy groups', () => {
+  it('builds and validates a saved manual workout from selected catalog exercises', () => {
+    const selected = exercises.filter((exercise) => exercise.pattern === 'push').slice(0, 2)
+    const plan = manualWorkoutPlan(
+      '2026-12-29',
+      'Upper body',
+      selected.map((exercise) => exercise.id),
+      exercises,
+    )
+
+    expect(plan.source).toBe('manual')
+    expect(plan.emphasis).toBe('Upper body')
+    expect(allSlots(plan).map((slot) => slot.exerciseId)).toEqual(selected.map((exercise) => exercise.id))
+    expect(pinnedPlanStoreSchema.safeParse({ [plan.date]: plan }).success).toBe(true)
+  })
+
+  it('requires a complete selected schedule unless the group trains every day', () => {
+    expect(trainingDaysForGroup({ daysPerWeek: 3, trainingDays: ['mon', 'wed'] }, 4)).toBeNull()
+    expect(trainingDaysForGroup({ daysPerWeek: 3, trainingDays: ['mon', 'wed', 'fri'] }, 4))
+      .toEqual(['mon', 'wed', 'fri'])
+    expect(trainingDaysForGroup({ daysPerWeek: 7 }, 4))
+      .toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+  })
+
+  it('validates unique workout days in imported buddy groups', () => {
+    const backup = {
+      ...EMPTY_TEAM,
+      buddyGroups: [{
+        id: 'crew',
+        name: 'Crew',
+        memberIds: [],
+        daysPerWeek: 2,
+        trainingDays: ['mon', 'mon'],
+      }],
+    }
+    expect(teamBackupSchema.safeParse(backup).success).toBe(false)
+  })
+
   it('removes deleted members from every group without mutating the input', () => {
     const groups = [
       { id: 'morning', name: 'Morning', memberIds: ['a', 'b'] },

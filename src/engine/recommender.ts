@@ -69,6 +69,14 @@ export function recommendDayPlan(input: DayRecommendationInput): DayRecommendati
   }
   const rule = weekdayFocusForDate(input.settings, input.date)
 
+  if (rule === 'manual') {
+    return {
+      plan: emptyPlan(input.date, 'Manual workout'),
+      reasonsBySlot: {},
+      conflicts: [],
+    }
+  }
+
   if (rule !== 'rest' && availableCatalog.length === 0) {
     return {
       plan: emptyPlan(input.date, 'No available movements'),

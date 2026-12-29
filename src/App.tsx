@@ -8,16 +8,22 @@ import {
 } from './data/repository.ts'
 import { isDemoTeam } from './data/demo.ts'
 import { exercises, exerciseById } from './engine/catalog.ts'
-import { addDays, allSlots, weekStartMonday } from './engine/planner.ts'
+import { addDays, allSlots, weekdayFocusForDate, weekdayForDate, weekStartMonday } from './engine/planner.ts'
 import { recommendDayPlan, recommendWeekPlan } from './engine/recommender.ts'
 import { mergeCatalog } from './engine/library.ts'
 import { preferenceFor, sortByMemberPreference } from './engine/preferences.ts'
-import { assignmentToPlan, removeMemberFromBuddyGroups } from './engine/groups.ts'
+import { assignmentToPlan, manualWorkoutPlan, removeMemberFromBuddyGroups, trainingDaysForGroup } from './engine/groups.ts'
 import { buildGroupRecap } from './engine/recap.ts'
 import { isSafe, listSafeSwaps, resolveExercise } from './engine/resolve.ts'
 import { prescribe } from './engine/scaling.ts'
 import { formatClock, formatLongDate, todayISO } from './lib/dates.ts'
 import { primeAudio, playTimerChime, pulseVibration } from './lib/feedback.ts'
+import {
+  buildSuggestionIssueUrl,
+  buildSuggestionJsonPatch,
+  normalizeYoutubeUrl,
+} from '../scripts/youtube-suggestion.mjs'
+import type { VideoSuggestion } from '../scripts/youtube-suggestion.mjs'
 import {
   EQUIPMENT_LABEL,
   FOCUS_LABEL,
@@ -41,7 +47,7 @@ import {
   saveRecommendationRuns,
   saveYoutubeLinks,
 } from './lib/storage.ts'
-import { youtubeVideoId } from './lib/youtube.ts'
+import { primaryYoutubeUrl, youtubeVideoId } from './lib/youtube.ts'
 import {
   DURATIONS,
   EQUIPMENT_LEVELS,
@@ -69,6 +75,7 @@ import {
   type PreferencesByMember,
   type Section,
   type SessionLog,
+  type SessionPlan,
   type TeamSettings,
   type Weekday,
   type WeekdayFocusRule,
@@ -78,6 +85,16 @@ import {
 import './App.css'
 
 type Tab = 'team' | 'plan' | 'recap' | 'library'
+const SUGGESTION_REPOSITORY_URL = 'https://github.com/susmithanair/team-workout-buddy'
+const WEEKDAY_NAMES: Record<Weekday, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+}
 
 function App() {
   return (
@@ -110,9 +127,12 @@ function WorkoutBuddy() {
   const [tab, setTab] = useState<Tab>('team')
   const [date, setDate] = useState(todayISO())
   const [selectedGroupId, setSelectedGroupId] = useState('all')
+  const [teammateManagerOpen, setTeammateManagerOpen] = useState(false)
   const [assignGroupId, setAssignGroupId] = useState<string | null>(null)
+  const [manualWorkoutOpen, setManualWorkoutOpen] = useState(false)
   const [swapSlot, setSwapSlot] = useState<PlannedSlot | null>(null)
   const [youtubeExercise, setYoutubeExercise] = useState<Exercise | null>(null)
+  const [videoSuggestionExercise, setVideoSuggestionExercise] = useState<Exercise | null>(null)
   const [exerciseDraft, setExerciseDraft] = useState<CustomExercise | null>(null)
   const [dayOverrides, setDayOverrides] = useState<DayOverrideStore>(loadDayOverrides)
   const [recommendationRuns, setRecommendationRuns] = useState<DayOverrideStore>(loadRecommendationRuns)
@@ -160,32 +180,44 @@ function WorkoutBuddy() {
     ]))
   }, [dayOverrides, recommendationRuns])
   const selectedGroup = buddyGroups.find((group) => group.id === selectedGroupId)
+  const groupTrainingDays = useMemo(
+    () => selectedGroup ? trainingDaysForGroup(selectedGroup, team.settings.daysPerWeek) : null,
+    [selectedGroup, team.settings.daysPerWeek],
+  )
+  const groupScheduleReady = !selectedGroup || groupTrainingDays !== null
   const visibleMembers = selectedGroup
     ? team.roster.filter((member) => selectedGroup.memberIds.includes(member.id))
     : team.roster
   const plannerPreferences = useMemo(
-    () => selectedGroup
-      ? Object.fromEntries(
-          Object.entries(preferencesByMember).filter(([memberId]) => selectedGroup.memberIds.includes(memberId)),
-        )
-      : preferencesByMember,
+    () => selectedGroup ? {} : preferencesByMember,
     [preferencesByMember, selectedGroup],
   )
   const plannerSettings = useMemo(
     () => selectedGroup
-      ? {
-          ...team.settings,
-          focus: selectedGroup.focus ?? team.settings.focus,
-          durationMinutes: selectedGroup.durationMinutes ?? team.settings.durationMinutes,
-          daysPerWeek: selectedGroup.daysPerWeek ?? team.settings.daysPerWeek,
-          weekdayFocus: { ...team.settings.weekdayFocus, ...selectedGroup.weekdayFocus },
-          excludedExerciseIds: [...new Set([
-            ...(team.settings.excludedExerciseIds ?? []),
-            ...(selectedGroup.excludedExerciseIds ?? []),
-          ])],
-        }
+      ? (() => {
+          const weekdayFocus: WeekdayFocusMap = {}
+          for (const weekday of WEEKDAYS) {
+            if (!groupTrainingDays?.includes(weekday)) {
+              weekdayFocus[weekday] = 'rest'
+              continue
+            }
+            const rule = selectedGroup.weekdayFocus?.[weekday] ?? team.settings.weekdayFocus?.[weekday] ?? 'auto'
+            weekdayFocus[weekday] = rule === 'rest' ? 'auto' : rule
+          }
+          return {
+            ...team.settings,
+            focus: selectedGroup.focus ?? team.settings.focus,
+            durationMinutes: selectedGroup.durationMinutes ?? team.settings.durationMinutes,
+            daysPerWeek: selectedGroup.daysPerWeek ?? team.settings.daysPerWeek,
+            weekdayFocus,
+            excludedExerciseIds: [...new Set([
+              ...(team.settings.excludedExerciseIds ?? []),
+              ...(selectedGroup.excludedExerciseIds ?? []),
+            ])],
+          }
+        })()
       : team.settings,
-    [selectedGroup, team.settings],
+    [groupTrainingDays, selectedGroup, team.settings],
   )
   const weekStartDate = weekStartMonday(date)
   const assignmentPlans = useMemo(
@@ -201,6 +233,11 @@ function WorkoutBuddy() {
   )
   const groupAssignment = selectedGroup
     ? groupAssignments.find((assignment) => assignment.groupId === selectedGroup.id && assignment.date === date)
+    : undefined
+  const manualRecommendation = weekdayFocusForDate(plannerSettings, date) === 'manual'
+  const manualDateOptOut = !groupAssignment && pinnedPlans[date]?.emphasis === 'No workout today'
+  const savedManualPlan = !groupAssignment && pinnedPlans[date]?.source === 'manual'
+    ? pinnedPlans[date]
     : undefined
   const weekRecommendation = useMemo(
     () => recommendWeekPlan({
@@ -255,7 +292,9 @@ function WorkoutBuddy() {
     ? logs.find((log) => log.date === date && log.memberId === activeMember.id)
     : undefined
   const weekDays = useMemo(
-    () => weekRecommendation.days.map((recommendation) => {
+    () => weekRecommendation.days.filter((recommendation) =>
+      !selectedGroup || groupTrainingDays?.includes(weekdayForDate(recommendation.date)),
+    ).map((recommendation) => {
       const completionMembers = selectedGroup ? visibleMembers : team.roster
       const completionMemberIds = new Set(completionMembers.map((member) => member.id))
       const dayLogs = logs.filter(
@@ -272,14 +311,26 @@ function WorkoutBuddy() {
           : completedCount > 0 || dayLogs.length > 0 || checkedSets
             ? 'in-progress'
             : 'planned'
+      const selectedRule = weekdayFocusForDate(plannerSettings, recommendation.date)
+      const noWorkoutToday = !assignmentPlans[recommendation.date]
+        && pinnedPlans[recommendation.date]?.emphasis === 'No workout today'
       return {
         ...recommendation,
         count: allSlots(recommendation.plan).length,
+        manualDateOptOut: noWorkoutToday,
+        pinned: recommendation.pinned && !noWorkoutToday,
+        ruleLabel: noWorkoutToday
+          ? 'Manual for this date'
+          : recommendation.plan.source === 'manual'
+            ? 'Manual workout'
+            : selectedRule === 'auto'
+            ? `Auto · ${FOCUS_LABEL[plannerSettings.focus]}`
+            : selectedRule.replaceAll('_', ' '),
         status,
         completedCount,
       }
     }),
-    [checks, logs, selectedGroup, team.roster, visibleMembers, weekRecommendation],
+    [assignmentPlans, checks, groupTrainingDays, logs, pinnedPlans, plannerSettings, selectedGroup, team.roster, visibleMembers, weekRecommendation],
   )
 
   const weekSummary = [
@@ -293,7 +344,12 @@ function WorkoutBuddy() {
           : day.status === 'in-progress'
             ? `In progress${day.completedCount ? ` (${day.completedCount}/${selectedGroup ? visibleMembers.length : team.roster.length} check-ins)` : ''}`
             : 'Planned'
-      return `${formatLongDate(day.date)} — ${day.plan.emphasis} · ${day.count} exercises · ${state}`
+      const summaryState = day.manualDateOptOut
+        ? 'No workout scheduled'
+        : day.plan.source === 'manual'
+          ? 'Manual workout'
+          : state
+      return `${formatLongDate(day.date)} — ${day.plan.emphasis} · ${day.count} exercises · ${summaryState}`
     }),
   ].join('\n')
   const libraryExercises = useMemo(() => {
@@ -442,6 +498,21 @@ function WorkoutBuddy() {
       ...current,
       { id: crypto.randomUUID(), name: 'New buddy group', memberIds: [] },
     ])
+  }
+
+  const addTeammateToGroup = (groupId: string) => {
+    const memberId = addMember()
+    if (!memberId) {
+      showError('A team can have up to 16 teammates.')
+      return
+    }
+    setBuddyGroups((current) => current.map((group) =>
+      group.id === groupId && !group.memberIds.includes(memberId)
+        ? { ...group, memberIds: [...group.memberIds, memberId] }
+        : group,
+    ))
+    setSelectedGroupId(groupId)
+    setTeammateManagerOpen(true)
   }
 
   const updateBuddyGroup = (groupId: string, patch: Partial<BuddyGroup>) => {
@@ -703,6 +774,14 @@ function WorkoutBuddy() {
 
   const regenerateDay = () => {
     if (groupAssignment) return
+    if (manualDateOptOut) {
+      showSuccess('This date is opted out, so no recommendation was generated.')
+      return
+    }
+    if (manualRecommendation) {
+      showSuccess('This weekday is set to Manual, so no recommendation was generated.')
+      return
+    }
     const variation = (variationCounts[date] ?? 0) + 1
     const priorPlans = Object.fromEntries(
       weekRecommendation.days
@@ -718,6 +797,7 @@ function WorkoutBuddy() {
       recentCheckIns: logs,
       variation,
       previousVariations: variationCounts,
+      excludedExerciseIds: allSlots(plan).map((slot) => slot.exerciseId),
       plansByDate: { ...pinnedPlans, ...priorPlans },
     })
     setDayOverrides((current) => ({ ...current, [date]: variation }))
@@ -734,12 +814,17 @@ function WorkoutBuddy() {
     setRecommendationRuns((current) => {
       const next = { ...current }
       for (const day of weekRecommendation.days) {
-        if (pinnedPlans[day.date] || assignmentPlans[day.date] || dayOverrides[day.date]) continue
+        if (
+          pinnedPlans[day.date]
+          || assignmentPlans[day.date]
+          || dayOverrides[day.date]
+          || weekdayFocusForDate(plannerSettings, day.date) === 'manual'
+        ) continue
         next[day.date] = (next[day.date] ?? 0) + 1
       }
       return next
     })
-    showSuccess('Week recommendations refreshed. Pinned, manually overridden, and assigned days were preserved.')
+    showSuccess('Week recommendations refreshed. Manual, pinned, overridden, and assigned days were left unchanged.')
   }
 
   const togglePinDay = () => {
@@ -766,6 +851,94 @@ function WorkoutBuddy() {
       return { ...current, [date]: plan }
     })
     showSuccess('Day pinned and saved on this device.')
+  }
+
+  const toggleDayRecommendation = () => {
+    if (groupAssignment) {
+      setGroupAssignments((current) => current.filter((assignment) => assignment.id !== groupAssignment.id))
+      setPinnedPlans((current) => ({
+        ...current,
+        [date]: {
+          date,
+          emphasis: 'No workout today',
+          warmup: [],
+          mainBlocks: [],
+          finisher: [],
+        },
+      }))
+      setDayOverrides((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      setRecommendationRuns((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      showSuccess('Group assignment cleared. No workout is scheduled for this date.')
+      return
+    }
+    if (manualDateOptOut) {
+      setPinnedPlans((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      setDayOverrides((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      setRecommendationRuns((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      showSuccess(manualRecommendation
+        ? 'Date override removed; this weekday’s Manual rule still applies.'
+        : 'Recommendation restored for this date.')
+      return
+    }
+
+    setPinnedPlans((current) => ({
+      ...current,
+      [date]: {
+        date,
+        emphasis: 'No workout today',
+        warmup: [],
+        mainBlocks: [],
+        finisher: [],
+      },
+    }))
+    setDayOverrides((current) => {
+      const next = { ...current }
+      delete next[date]
+      return next
+    })
+    setRecommendationRuns((current) => {
+      const next = { ...current }
+      delete next[date]
+      return next
+    })
+    showSuccess('Automatic recommendation removed for this date only.')
+  }
+
+  const saveManualWorkout = (workout: SessionPlan) => {
+    if (groupAssignment) return
+    setPinnedPlans((current) => ({ ...current, [date]: workout }))
+    setDayOverrides((current) => {
+      const next = { ...current }
+      delete next[date]
+      return next
+    })
+    setRecommendationRuns((current) => {
+      const next = { ...current }
+      delete next[date]
+      return next
+    })
+    setManualWorkoutOpen(false)
+    showSuccess('Manual workout saved for this date.')
   }
 
   return (
@@ -821,41 +994,43 @@ function WorkoutBuddy() {
               <span className="count-pill">{team.roster.length} / 16 people</span>
             </div>
 
-            <div className="member-list">
-              {team.roster.length === 0 && (
-                <p className="empty-state">No teammates yet. Add someone when you’re ready to build a team.</p>
-              )}
-              {team.roster.map((member) => (
-                <MemberEditor
-                  key={member.id}
-                  member={member}
-                  canRemove
-                  onChange={(patch) => updateMember(member.id, patch)}
-                  onRemove={() => removeRosterMember(member.id)}
-                />
-              ))}
-            </div>
-            <button className="button secondary add-member" type="button" onClick={addMember} disabled={team.roster.length >= 16}>
-              + Add teammate
-            </button>
-
             <BuddyGroupsManager
               groups={buddyGroups}
               members={team.roster}
+              teamSettings={team.settings}
               assignments={groupAssignments}
               catalog={catalog}
               onCreate={createBuddyGroup}
+              onAddMember={addTeammateToGroup}
               onUpdate={updateBuddyGroup}
               onDelete={deleteBuddyGroup}
               onAssign={(groupId) => setAssignGroupId(groupId)}
             />
+            <div className="panel teammate-management">
+              <div>
+                <h3>Teammates</h3>
+                <p className="muted">{team.roster.length} / 16 people. Create groups first, then add teammates to one or more groups.</p>
+              </div>
+              <button className="button secondary" type="button" onClick={() => setTeammateManagerOpen(true)}>
+                Manage teammates
+              </button>
+            </div>
+            {teammateManagerOpen && (
+              <TeammateManagerModal
+                members={team.roster}
+                onAdd={addMember}
+                onClose={() => setTeammateManagerOpen(false)}
+                onChange={updateMember}
+                onRemove={removeRosterMember}
+              />
+            )}
             {assignGroupId && buddyGroups.some((group) => group.id === assignGroupId) && (
               <AssignWorkoutModal
                 group={buddyGroups.find((group) => group.id === assignGroupId)!}
                 catalog={catalog}
                 teamSettings={team.settings}
                 dayOverrides={variationCounts}
-                preferencesByMember={preferencesByMember}
+                preferencesByMember={plannerPreferences}
                 members={team.roster.filter((member) => buddyGroups.find((group) => group.id === assignGroupId)?.memberIds.includes(member.id))}
                 recentCheckIns={logs}
                 initialDate={date}
@@ -886,23 +1061,8 @@ function WorkoutBuddy() {
               <div>
                 <p className="eyebrow">YOUR MOVEMENT MENU</p>
                 <h2 id="library-title">Exercise library</h2>
-                <p className="muted">{catalog.length} exercises · preferences are per teammate</p>
+                <p className="muted">{catalog.length} exercises · search, filter, and preview movements</p>
               </div>
-            </div>
-            {!activeMember && (
-              <p className="empty-state">Add a teammate in Team Setup to save per-person exercise preferences.</p>
-            )}
-            <div className="member-switcher" aria-label="Set library preferences for">
-              {team.roster.map((member) => (
-                <button
-                  type="button"
-                  className={`member-pill ${activeMemberId === member.id ? 'selected' : ''}`}
-                  key={member.id}
-                  onClick={() => setActiveMemberId(member.id)}
-                >
-                  {member.name}
-                </button>
-              ))}
             </div>
             <div className="panel library-tools">
               <label className="field">
@@ -942,12 +1102,8 @@ function WorkoutBuddy() {
                   <LibraryExerciseCard
                     key={exercise.id}
                     exercise={exercise}
-                    youtubeUrl={youtubeLinks[exercise.id] ?? exercise.youtubeUrl}
-                    preference={activeMember ? preferenceFor(preferencesByMember, activeMember.id, exercise.id) : 'neutral'}
-                    preferenceDisabled={!activeMember}
-                    onPreferenceChange={(value) => {
-                      if (activeMember) setExercisePreference(activeMember.id, exercise.id, value)
-                    }}
+                    youtubeUrl={youtubeLinks[exercise.id] ?? primaryYoutubeUrl(exercise)}
+                    onSuggestVideo={() => setVideoSuggestionExercise(exercise)}
                     onEdit={() => editExercise(exercise)}
                     onEditVideo={() => setYoutubeExercise(exercise)}
                     onClone={() => cloneExercise(exercise)}
@@ -971,6 +1127,18 @@ function WorkoutBuddy() {
                 currentUrl={youtubeLinks[youtubeExercise.id] ?? youtubeExercise.youtubeUrl ?? ''}
                 onClose={() => setYoutubeExercise(null)}
                 onSave={(url) => saveExerciseVideo(youtubeExercise, url)}
+              />
+            )}
+            {videoSuggestionExercise && (
+              <YoutubeSuggestionModal
+                exercise={videoSuggestionExercise}
+                currentPrimaryUrl={primaryYoutubeUrl(videoSuggestionExercise)}
+                onClose={() => setVideoSuggestionExercise(null)}
+                onPreviewLocal={(url) => {
+                  setYoutubeLinks((current) => ({ ...current, [videoSuggestionExercise.id]: url }))
+                  setVideoSuggestionExercise(null)
+                  showSuccess('Video preview saved only in this browser.')
+                }}
               />
             )}
           </section>
@@ -1003,15 +1171,9 @@ function WorkoutBuddy() {
               </div>
             </div>
 
-            <div className="group-filter" aria-label="Filter plan by buddy group">
-              <button
-                type="button"
-                className={`member-pill ${selectedGroupId === 'all' ? 'selected' : ''}`}
-                onClick={() => selectPlanGroup('all')}
-              >
-                All Team
-              </button>
-              {buddyGroups.map((group) => {
+            {buddyGroups.length > 0 && (
+              <div className="group-filter" aria-label="Filter plan by buddy group">
+                {buddyGroups.map((group) => {
                 const hasMembers = group.memberIds.some((id) => team.roster.some((member) => member.id === id))
                 return (
                   <button
@@ -1024,8 +1186,9 @@ function WorkoutBuddy() {
                     {group.name}
                   </button>
                 )
-              })}
-            </div>
+                })}
+              </div>
+            )}
 
             <div className="member-switcher" aria-label="Choose a teammate">
               {visibleMembers.map((member) => (
@@ -1039,6 +1202,11 @@ function WorkoutBuddy() {
                 </button>
               ))}
             </div>
+            {selectedGroup && (
+              <p className="muted group-safety-note">
+                {selectedGroup.name} uses shared workout settings. The teammate switcher is only for that person’s safety-adjusted view; personal swaps and preferences are off in group mode.
+              </p>
+            )}
 
             {selectedGroup && groupAssignment && (
               <div className="panel assignment-banner">
@@ -1081,6 +1249,12 @@ function WorkoutBuddy() {
                   Copy Week Plan
                 </button>
               </div>
+              {selectedGroup && !groupScheduleReady && (
+                <div className="group-schedule-prompt" role="status">
+                  <span>Choose exactly {plannerSettings.daysPerWeek} workout days for {selectedGroup.name} before its week plan can be displayed.</span>
+                  <button className="text-button" type="button" onClick={() => setTab('team')}>Set workout days</button>
+                </div>
+              )}
               <div className="week-navigation" aria-label="Change selected workout day">
                 <button className="button secondary" type="button" onClick={() => changeDate(-1)}>
                   ← Previous day
@@ -1101,28 +1275,71 @@ function WorkoutBuddy() {
                   >
                     <span className="week-day-name">{weekdayFor(day.date)}</span>
                     <strong>{day.date.slice(8, 10)}</strong>
+                    <span className="week-rule">Rule: {day.ruleLabel}</span>
                     <span className="week-focus">{day.plan.emphasis}</span>
                     <span className="week-count">{day.count} moves</span>
                     <span className="week-status">
-                      {day.pinned ? 'Pinned' : day.overridden ? 'Assigned' : day.status === 'done' ? 'Done' : day.status === 'in-progress' ? 'In progress' : 'Planned'}
+                      {day.overridden
+                          ? 'Assigned'
+                          : day.manualDateOptOut
+                            ? 'No workout'
+                            : day.plan.source === 'manual'
+                              ? 'Manual'
+                              : day.pinned
+                                ? 'Pinned'
+                                : day.plan.emphasis === 'Manual workout'
+                                  ? 'Manual'
+                                  : day.status === 'done'
+                                    ? 'Done'
+                                    : day.status === 'in-progress'
+                                      ? 'In progress'
+                                      : 'Planned'}
                     </span>
                   </button>
                 ))}
               </div>
               <div className="week-actions">
                 <button className="button primary" type="button" onClick={recommendWeek}>Recommend Week</button>
-                <button className="button secondary" type="button" onClick={togglePinDay} disabled={Boolean(groupAssignment)}>
-                  {pinnedPlans[date] ? 'Unlock Day' : 'Pin / Lock Day'}
-                </button>
-                <button className="button secondary regenerate-button" type="button" onClick={regenerateDay} disabled={Boolean(groupAssignment)}>
+                {!manualDateOptOut && (
+                  <button
+                    className="button secondary"
+                    type="button"
+                    onClick={togglePinDay}
+                    disabled={Boolean(groupAssignment) || (manualRecommendation && !pinnedPlans[date])}
+                  >
+                    {pinnedPlans[date] ? 'Unlock Day' : 'Pin / Lock Day'}
+                  </button>
+                )}
+                {(groupAssignment || (!manualRecommendation || manualDateOptOut || savedManualPlan)) && (
+                  <button className="button secondary" type="button" onClick={toggleDayRecommendation}>
+                    {manualDateOptOut ? 'Restore Recommendation' : 'Clear Workout Today'}
+                  </button>
+                )}
+                {(!groupAssignment && (manualDateOptOut || manualRecommendation || savedManualPlan)) && (
+                  <button className="button secondary" type="button" onClick={() => setManualWorkoutOpen(true)}>
+                    {savedManualPlan ? 'Edit Manual Workout' : 'Add Workout Manually'}
+                  </button>
+                )}
+                <button
+                  className="button secondary regenerate-button"
+                  type="button"
+                  onClick={regenerateDay}
+                  disabled={Boolean(groupAssignment) || manualRecommendation || manualDateOptOut}
+                >
                   Regenerate / Override Day
                 </button>
               </div>
               <p className="muted action-help">
                 {groupAssignment
-                  ? 'This day uses the group’s shared assignment; pinning and regenerating are disabled.'
+                  ? 'This day uses the group’s shared assignment. Clear Workout Today removes the assignment and leaves this date empty.'
+                  : manualDateOptOut
+                    ? 'Automatic recommendation is off for this date only. Restore it to generate a workout again.'
+                  : savedManualPlan
+                    ? 'This manual workout is saved on this device. Edit it here or regenerate to replace it with an automatic plan.'
+                  : manualRecommendation
+                    ? 'This weekday is set to Manual. It will stay empty unless a workout is assigned or you choose another rule.'
                   : pinnedPlans[date]
-                    ? 'This day is pinned. Unlocking clears its saved variation so it can be recommended again.'
+                    ? 'This day is pinned. Regenerate / Override replaces it with a new variation; Unlock Day returns it to automatic recommendations.'
                     : 'Pin / Lock keeps this exact plan when you recommend the week again. Regenerate saves and pins the next plan variation for this date.'}
               </p>
               {(variationCounts[date] ?? 0) > 0 && (
@@ -1150,7 +1367,11 @@ function WorkoutBuddy() {
               <p className="empty-state">
                 {plan.emphasis === 'Rest day'
                   ? 'Rest day — recover, or use this time for an easy walk if that feels right.'
-                  : 'No exercises are available for this plan. Review the exercise exclusions or safety settings.'}
+                  : plan.emphasis === 'No workout today'
+                    ? 'The recommendation was removed for this date only. Restore it above to generate a workout again.'
+                  : plan.emphasis === 'Manual workout'
+                    ? 'Automatic recommendations are off for this weekday. The plan stays empty until a workout is assigned.'
+                    : 'No exercises are available for this plan. Review the exercise exclusions or safety settings.'}
               </p>
             ) : (
             <div className="plan-sections">
@@ -1163,8 +1384,9 @@ function WorkoutBuddy() {
                 excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
                 member={activeMember}
                 reasonsBySlot={reasonsBySlot}
-                preferencesByMember={preferencesByMember}
+                preferencesByMember={plannerPreferences}
                 onPreferenceChange={(exerciseId, preference) => setExercisePreference(activeMember.id, exerciseId, preference)}
+                allowPersonalCustomizations={!selectedGroup}
                 onSwap={setSwapSlot}
                 onCheck={(key, checked, rest) => { if (key) toggleCheck(key); if (checked) startRest(rest) }}
                 checks={checks}
@@ -1184,8 +1406,9 @@ function WorkoutBuddy() {
                   excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
                   member={activeMember}
                   reasonsBySlot={reasonsBySlot}
-                  preferencesByMember={preferencesByMember}
+                  preferencesByMember={plannerPreferences}
                   onPreferenceChange={(exerciseId, preference) => setExercisePreference(activeMember.id, exerciseId, preference)}
+                  allowPersonalCustomizations={!selectedGroup}
                   onSwap={setSwapSlot}
                   onCheck={(key, checked, rest) => { if (key) toggleCheck(key); if (checked) startRest(rest) }}
                   checks={checks}
@@ -1204,8 +1427,9 @@ function WorkoutBuddy() {
                 excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
                 member={activeMember}
                 reasonsBySlot={reasonsBySlot}
-                preferencesByMember={preferencesByMember}
+                preferencesByMember={plannerPreferences}
                 onPreferenceChange={(exerciseId, preference) => setExercisePreference(activeMember.id, exerciseId, preference)}
+                allowPersonalCustomizations={!selectedGroup}
                 onSwap={setSwapSlot}
                 onCheck={(key, checked, rest) => { if (key) toggleCheck(key); if (checked) startRest(rest) }}
                 checks={checks}
@@ -1247,6 +1471,15 @@ function WorkoutBuddy() {
                 <p>No teammates yet. Add someone in Team Setup to see an individualized workout.</p>
                 <button className="button primary" type="button" onClick={() => setTab('team')}>Set up your team</button>
               </div>
+            )}
+            {manualWorkoutOpen && !groupAssignment && (
+              <ManualWorkoutModal
+                date={date}
+                catalog={catalog}
+                initialPlan={savedManualPlan}
+                onClose={() => setManualWorkoutOpen(false)}
+                onSave={saveManualWorkout}
+              />
             )}
           </section>
         )}
@@ -1421,7 +1654,9 @@ function RecommendationRuleEditor({
               >
                 {allowInherit && <option value="inherit">Use team</option>}
                 {WEEKDAY_FOCUS_RULES.map((rule) => (
-                  <option value={rule} key={rule}>{rule.replaceAll('_', ' ')}</option>
+                    <option value={rule} key={rule}>
+                      {rule === 'manual' ? 'manual · no recommendation' : rule.replaceAll('_', ' ')}
+                    </option>
                 ))}
               </select>
             </label>
@@ -1455,18 +1690,22 @@ function RecommendationRuleEditor({
 function BuddyGroupsManager({
   groups,
   members,
+  teamSettings,
   assignments,
   catalog,
   onCreate,
+  onAddMember,
   onUpdate,
   onDelete,
   onAssign,
 }: {
   groups: BuddyGroup[]
   members: Member[]
+  teamSettings: TeamSettings
   assignments: GroupAssignment[]
   catalog: readonly Exercise[]
   onCreate: () => void
+  onAddMember: (groupId: string) => void
   onUpdate: (groupId: string, patch: Partial<BuddyGroup>) => void
   onDelete: (groupId: string) => void
   onAssign: (groupId: string) => void
@@ -1483,11 +1722,14 @@ function BuddyGroupsManager({
         </button>
       </div>
       {groups.length === 0 ? (
-        <p className="empty-state">Create a group to assign a shared workout to a smaller crew.</p>
+        <p className="empty-state">Create a buddy group first, then add teammates and choose its workout days.</p>
       ) : (
         <div className="group-list">
           {groups.map((group) => {
             const existingAssignments = assignments.filter((assignment) => assignment.groupId === group.id)
+            const sessionsPerWeek = group.daysPerWeek ?? teamSettings.daysPerWeek
+            const selectedTrainingDays = group.trainingDays ?? []
+            const scheduleReady = trainingDaysForGroup(group, teamSettings.daysPerWeek) !== null
             return (
               <article className="panel group-card" key={group.id}>
                 <div className="group-card-heading">
@@ -1513,7 +1755,7 @@ function BuddyGroupsManager({
                       })}
                     >
                       <option value="">Use team schedule</option>
-                      {[2, 3, 4, 5, 6].map((days) => <option value={days} key={days}>{days} days</option>)}
+                      {[2, 3, 4, 5, 6, 7].map((days) => <option value={days} key={days}>{days} days</option>)}
                     </select>
                   </label>
                   <label className="field">
@@ -1543,6 +1785,36 @@ function BuddyGroupsManager({
                     </select>
                   </label>
                 </div>
+                {sessionsPerWeek < 7 && (
+                  <fieldset className="group-training-days">
+                    <legend>Workout days · Choose {sessionsPerWeek}</legend>
+                    <p className="muted">The planner will show only the selected days for this group.</p>
+                    <div className="group-training-day-options">
+                      {WEEKDAYS.map((weekday) => {
+                        const checked = selectedTrainingDays.includes(weekday)
+                        const limitReached = selectedTrainingDays.length >= sessionsPerWeek
+                        return (
+                          <label className="group-member-option" key={weekday}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={!checked && limitReached}
+                              onChange={(event) => onUpdate(group.id, {
+                                trainingDays: event.target.checked
+                                  ? [...selectedTrainingDays, weekday]
+                                  : selectedTrainingDays.filter((day) => day !== weekday),
+                              })}
+                            />
+                            {WEEKDAY_NAMES[weekday]}
+                          </label>
+                        )
+                      })}
+                    </div>
+                    <span className={`schedule-selection-count ${selectedTrainingDays.length === sessionsPerWeek ? 'complete' : ''}`}>
+                      {selectedTrainingDays.length} of {sessionsPerWeek} selected
+                    </span>
+                  </fieldset>
+                )}
                 <RecommendationRuleEditor
                   weekdayFocus={group.weekdayFocus ?? {}}
                   excludedExerciseIds={group.excludedExerciseIds ?? []}
@@ -1554,8 +1826,10 @@ function BuddyGroupsManager({
                   onExcludedExerciseIdsChange={(ids) => onUpdate(group.id, { excludedExerciseIds: ids })}
                 />
                 <fieldset className="group-members">
-                  <legend>People in this group</legend>
-                  {members.map((member) => (
+                  <legend>People in this group · {group.memberIds.length}</legend>
+                  {members.length === 0 ? (
+                    <p className="muted">No teammates yet. Add the first teammate to this group.</p>
+                  ) : members.map((member) => (
                     <label className="group-member-option" key={member.id}>
                       <input
                         type="checkbox"
@@ -1569,18 +1843,28 @@ function BuddyGroupsManager({
                       {member.name}
                     </label>
                   ))}
+                  <button
+                    className="button secondary add-group-member"
+                    type="button"
+                    disabled={members.length >= 16}
+                    onClick={() => onAddMember(group.id)}
+                  >
+                    + Add teammate
+                  </button>
                 </fieldset>
                 <div className="group-assignment-actions">
                   <button
                     className="button primary"
                     type="button"
-                    disabled={group.memberIds.length === 0}
+                    disabled={group.memberIds.length === 0 || !scheduleReady}
                     onClick={() => onAssign(group.id)}
                   >
                     Assign Workout
                   </button>
                   <span className="muted">
-                    {existingAssignments.length
+                    {!scheduleReady
+                      ? 'Choose the group’s workout days first'
+                      : existingAssignments.length
                       ? `${existingAssignments.length} saved ${existingAssignments.length === 1 ? 'assignment' : 'assignments'}`
                       : 'No saved assignments'}
                   </span>
@@ -1623,17 +1907,32 @@ function AssignWorkoutModal({
   const [note, setNote] = useState('')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [error, setError] = useState('')
-  const settings = useMemo(() => ({
-    ...teamSettings,
-    focus: group.focus ?? teamSettings.focus,
-    durationMinutes: group.durationMinutes ?? teamSettings.durationMinutes,
-    daysPerWeek: group.daysPerWeek ?? teamSettings.daysPerWeek,
-    weekdayFocus: { ...teamSettings.weekdayFocus, ...group.weekdayFocus },
-    excludedExerciseIds: [...new Set([
-      ...(teamSettings.excludedExerciseIds ?? []),
-      ...(group.excludedExerciseIds ?? []),
-    ])],
-  }), [group, teamSettings])
+  const scheduledDays = useMemo(
+    () => trainingDaysForGroup(group, teamSettings.daysPerWeek),
+    [group, teamSettings.daysPerWeek],
+  )
+  const settings = useMemo(() => {
+    const weekdayFocus: WeekdayFocusMap = {}
+    for (const weekday of WEEKDAYS) {
+      if (!scheduledDays?.includes(weekday)) {
+        weekdayFocus[weekday] = 'rest'
+        continue
+      }
+      const rule = group.weekdayFocus?.[weekday] ?? teamSettings.weekdayFocus?.[weekday] ?? 'auto'
+      weekdayFocus[weekday] = rule === 'rest' ? 'auto' : rule
+    }
+    return {
+      ...teamSettings,
+      focus: group.focus ?? teamSettings.focus,
+      durationMinutes: group.durationMinutes ?? teamSettings.durationMinutes,
+      daysPerWeek: group.daysPerWeek ?? teamSettings.daysPerWeek,
+      weekdayFocus,
+      excludedExerciseIds: [...new Set([
+        ...(teamSettings.excludedExerciseIds ?? []),
+        ...(group.excludedExerciseIds ?? []),
+      ])],
+    }
+  }, [group, scheduledDays, teamSettings])
   const groupPreferences = Object.fromEntries(
     Object.entries(preferencesByMember).filter(([memberId]) => group.memberIds.includes(memberId)),
   )
@@ -1660,6 +1959,10 @@ function AssignWorkoutModal({
   }
 
   const save = () => {
+    if (!scheduledDays?.includes(weekdayForDate(date))) {
+      setError('Choose a date on one of this group’s selected workout days.')
+      return
+    }
     const exerciseIds = source === 'generated' ? generatedIds : selectedIds
     const parsed = groupAssignmentSchema.safeParse({
       id: crypto.randomUUID(),
@@ -1706,7 +2009,7 @@ function AssignWorkoutModal({
             </div>
           </div>
           {source === 'generated' ? (
-            <p className="muted">Generated from {FOCUS_LABEL[settings.focus]} settings and this group’s favorites. Individual safety checks still apply to all {safeMemberCount} members.</p>
+            <p className="muted">Generated from {FOCUS_LABEL[settings.focus]} group settings. Individual safety checks still apply to all {safeMemberCount} members.</p>
           ) : (
             <fieldset className="assignment-exercises">
               <legend>Select exercises</legend>
@@ -1730,6 +2033,173 @@ function AssignWorkoutModal({
           <p className="muted">Equipment limits and excluded joints remain hard safety gates. Unsafe slots will be blocked per person.</p>
           <button className="button primary wide-button" type="button" onClick={save}>Save Assignment</button>
         </div>
+      </section>
+    </div>
+  )
+}
+
+function ManualWorkoutModal({
+  date,
+  catalog,
+  initialPlan,
+  onClose,
+  onSave,
+}: {
+  date: string
+  catalog: readonly Exercise[]
+  initialPlan?: SessionPlan
+  onClose: () => void
+  onSave: (plan: SessionPlan) => void
+}) {
+  const [title, setTitle] = useState(initialPlan?.emphasis ?? 'Manual workout')
+  const [search, setSearch] = useState('')
+  const [selectedIds, setSelectedIds] = useState(() => {
+    const availableIds = new Set(catalog.map((exercise) => exercise.id))
+    return initialPlan
+      ? allSlots(initialPlan).map((slot) => slot.exerciseId).filter((id) => availableIds.has(id))
+      : []
+  })
+  const [error, setError] = useState('')
+  const matchingExercises = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    return catalog.filter((exercise) => !query || [
+      exercise.name,
+      exercise.pattern,
+      ...exercise.muscles,
+    ].some((value) => value.toLocaleLowerCase().includes(query)))
+  }, [catalog, search])
+
+  const save = () => {
+    if (!title.trim()) {
+      setError('Enter a workout name.')
+      return
+    }
+    if (selectedIds.length === 0) {
+      setError('Choose at least one exercise.')
+      return
+    }
+    const workout = manualWorkoutPlan(date, title.trim(), selectedIds, catalog)
+    if (allSlots(workout).length === 0) {
+      setError('The selected exercises are no longer available. Choose exercises from the current library.')
+      return
+    }
+    onSave(workout)
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose()
+    }}>
+      <section className="swap-modal manual-workout-modal" role="dialog" aria-modal="true" aria-labelledby="manual-workout-title">
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">MANUAL PLAN · {formatLongDate(date).toUpperCase()}</p>
+            <h2 id="manual-workout-title">{initialPlan ? 'Edit manual workout' : 'Add a workout'}</h2>
+          </div>
+          <button className="icon-button" type="button" aria-label="Close manual workout editor" onClick={onClose}>×</button>
+        </div>
+        <div className="youtube-form">
+          <p className="muted">Choose exercises from the library. Equipment and joint-safety substitutions still apply for each teammate.</p>
+          <label className="field">
+            <span>Workout name</span>
+            <input value={title} maxLength={100} onChange={(event) => { setTitle(event.target.value); setError('') }} />
+          </label>
+          <label className="field">
+            <span>Find exercises</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name, pattern, or muscle"
+            />
+          </label>
+          <p className="manual-selection-count">{selectedIds.length} exercises selected</p>
+          <div className="manual-exercise-list" aria-label="Choose exercises">
+            {matchingExercises.map((exercise) => (
+              <label className="manual-exercise-option" key={exercise.id}>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(exercise.id)}
+                  onChange={(event) => {
+                    setSelectedIds((current) => event.target.checked
+                      ? [...current, exercise.id]
+                      : current.filter((id) => id !== exercise.id))
+                    setError('')
+                  }}
+                />
+                <span>
+                  <strong>{exercise.name}</strong>
+                  <small>{PATTERN_LABEL[exercise.pattern]} · {EQUIPMENT_LABEL[exercise.equipment]}</small>
+                </span>
+              </label>
+            ))}
+            {matchingExercises.length === 0 && <p className="empty-state">No exercises match that search.</p>}
+          </div>
+          {error && <p className="youtube-error" role="alert">{error}</p>}
+          <button className="button primary wide-button" type="button" onClick={save}>
+            Save Manual Workout
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function TeammateManagerModal({
+  members,
+  onAdd,
+  onClose,
+  onChange,
+  onRemove,
+}: {
+  members: Member[]
+  onAdd: () => string | null
+  onClose: () => void
+  onChange: (memberId: string, patch: Partial<Member>) => void
+  onRemove: (memberId: string) => void
+}) {
+  const [error, setError] = useState('')
+  const addTeammate = () => {
+    if (!onAdd()) setError('A team can have up to 16 teammates.')
+    else setError('')
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose()
+    }}>
+      <section className="swap-modal teammates-modal" role="dialog" aria-modal="true" aria-labelledby="teammate-manager-title">
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">TEAM ROSTER</p>
+            <h2 id="teammate-manager-title">Manage teammates</h2>
+          </div>
+          <button className="icon-button" type="button" aria-label="Close teammate manager" onClick={onClose}>×</button>
+        </div>
+        {members.length === 0 ? (
+          <p className="empty-state">No teammates yet. Add one here or from a buddy group.</p>
+        ) : (
+          <div className="teammate-accordion-list">
+            {members.map((member) => (
+              <details className="teammate-accordion" key={member.id}>
+                <summary>
+                  <strong>{member.name}</strong>
+                  <span>{LEVEL_LABEL[member.level]} · {EQUIPMENT_LABEL[member.equipment]}</span>
+                </summary>
+                <MemberEditor
+                  member={member}
+                  canRemove
+                  onChange={(patch) => onChange(member.id, patch)}
+                  onRemove={() => onRemove(member.id)}
+                />
+              </details>
+            ))}
+          </div>
+        )}
+        {error && <p className="youtube-error" role="alert">{error}</p>}
+        <button className="button secondary wide-button" type="button" onClick={addTeammate} disabled={members.length >= 16}>
+          + Add teammate
+        </button>
       </section>
     </div>
   )
@@ -1811,6 +2281,7 @@ function PlanSection({
   youtubeLinks,
   onEditYoutube,
   settings,
+  allowPersonalCustomizations,
 }: {
   title: string
   section: Section
@@ -1829,6 +2300,7 @@ function PlanSection({
   youtubeLinks: YoutubeLinkStore
   onEditYoutube: (exercise: Exercise) => void
   settings: ReturnType<typeof useAppState>['team']['settings']
+  allowPersonalCustomizations: boolean
 }) {
   return (
     <section className="workout-section">
@@ -1843,7 +2315,7 @@ function PlanSection({
           programmed,
           member,
           catalog,
-          swaps[date]?.[member.id]?.[slot.slotId],
+          allowPersonalCustomizations ? swaps[date]?.[member.id]?.[slot.slotId] : undefined,
           preferencesByMember,
           excludedExerciseIds,
         )
@@ -1867,7 +2339,9 @@ function PlanSection({
                   </div>
                 )}
               </div>
-              <button className="text-button swap-button" type="button" onClick={() => onSwap(slot)}>Swap</button>
+              {allowPersonalCustomizations && (
+                <button className="text-button swap-button" type="button" onClick={() => onSwap(slot)}>Swap</button>
+              )}
             </div>
             <div className="video-actions">
               {youtubeUrl && (
@@ -1879,10 +2353,12 @@ function PlanSection({
                 {youtubeUrl ? 'Edit video link' : 'Add video link'}
               </button>
             </div>
-            <PreferenceActions
-              preference={preference}
-              onSet={(value) => onPreferenceChange(videoExercise.id, value)}
-            />
+            {allowPersonalCustomizations && (
+              <PreferenceActions
+                preference={preference}
+                onSet={(value) => onPreferenceChange(videoExercise.id, value)}
+              />
+            )}
             {youtubeUrl && <YoutubePreview url={youtubeUrl} exerciseName={videoExercise.name} />}
             {resolution.status === 'blocked' || !chosen || !prescription ? (
               <div className="blocked-warning" role="alert">
@@ -1955,26 +2431,23 @@ function PreferenceActions({
 
 function LibraryExerciseCard({
   exercise,
-  preference,
-  preferenceDisabled,
   youtubeUrl,
-  onPreferenceChange,
+  onSuggestVideo,
   onEdit,
   onEditVideo,
   onClone,
   onDelete,
 }: {
   exercise: Exercise
-  preference: ExercisePreference
-  preferenceDisabled: boolean
   youtubeUrl?: string
-  onPreferenceChange: (value: ExercisePreference) => void
+  onSuggestVideo: () => void
   onEdit: () => void
   onEditVideo: () => void
   onClone: () => void
   onDelete: () => void
 }) {
   const isCustom = exercise.source === 'custom'
+  const exerciseVideoLinks = exercise.youtube_links ?? []
   return (
     <article className="panel library-exercise-card">
       <div className="library-exercise-heading">
@@ -1988,10 +2461,20 @@ function LibraryExerciseCard({
       <p className="exercise-cue">{exercise.cue}</p>
       {youtubeUrl && <YoutubePreview url={youtubeUrl} exerciseName={exercise.name} />}
       {youtubeUrl && <a className="text-button library-watch" href={youtubeUrl} target="_blank" rel="noopener noreferrer">Watch video ↗</a>}
+      {exerciseVideoLinks.length > 1 && (
+        <details className="library-video-links">
+          <summary>Catalog video links ({exerciseVideoLinks.length})</summary>
+          {exerciseVideoLinks.map((link) => (
+            <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
+              {link.type === 'top_pick' ? 'Top pick' : 'Alternative'}: {link.title}
+            </a>
+          ))}
+        </details>
+      )}
       <button className="text-button" type="button" onClick={onEditVideo}>
         {youtubeUrl ? 'Edit video link' : 'Add video link'}
       </button>
-      <PreferenceActions preference={preference} onSet={onPreferenceChange} disabled={preferenceDisabled} />
+      <button className="text-button" type="button" onClick={onSuggestVideo}>Suggest a better video</button>
       <div className="library-card-actions">
         {isCustom ? (
           <>
@@ -2261,6 +2744,150 @@ function YoutubeLinkModal({
           <button className="button primary wide-button" type="submit">Save video link</button>
           {currentUrl && (
             <button className="button secondary wide-button" type="button" onClick={() => onSave(null)}>Remove saved link</button>
+          )}
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function YoutubeSuggestionModal({
+  exercise,
+  currentPrimaryUrl,
+  onClose,
+  onPreviewLocal,
+}: {
+  exercise: Exercise
+  currentPrimaryUrl?: string
+  onClose: () => void
+  onPreviewLocal: (url: string) => void
+}) {
+  const [suggestedUrl, setSuggestedUrl] = useState('')
+  const [type, setType] = useState<VideoSuggestion['type'] | ''>('')
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState('')
+  const suggestionFromForm = (): VideoSuggestion | null => {
+    try {
+      return {
+        exerciseId: exercise.id,
+        exerciseName: exercise.name,
+        currentPrimaryUrl,
+        suggestedUrl: normalizeYoutubeUrl(suggestedUrl),
+        ...(type ? { type } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Enter a valid YouTube URL.')
+      return null
+    }
+  }
+
+  const suggestion = suggestedUrl.trim()
+    ? {
+        exerciseId: exercise.id,
+        exerciseName: exercise.name,
+        currentPrimaryUrl,
+        suggestedUrl: suggestedUrl.trim(),
+        ...(type ? { type } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      } satisfies VideoSuggestion
+    : null
+  const canSubmitToGitHub = exercise.source !== 'custom'
+  let suggestedUrlError = ''
+  if (suggestedUrl.trim()) {
+    try {
+      normalizeYoutubeUrl(suggestedUrl)
+    } catch (reason) {
+      suggestedUrlError = reason instanceof Error ? reason.message : 'Enter a valid YouTube URL.'
+    }
+  }
+  let issueUrl: string | null = null
+  if (suggestion && !suggestedUrlError && canSubmitToGitHub) {
+    try {
+      issueUrl = buildSuggestionIssueUrl(SUGGESTION_REPOSITORY_URL, suggestion)
+    } catch {
+      issueUrl = null
+    }
+  }
+
+  const previewLocally = () => {
+    const formValue = suggestionFromForm()
+    if (!formValue) return
+    onPreviewLocal(formValue.suggestedUrl)
+  }
+
+  const copyPatch = async () => {
+    const formValue = suggestionFromForm()
+    if (!formValue) return
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(buildSuggestionJsonPatch(formValue), null, 2))
+      setError('JSON patch copied. It has not been shared with the team.')
+    } catch {
+      setError('Could not access the clipboard. Check browser clipboard permissions.')
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="swap-modal" role="dialog" aria-modal="true" aria-labelledby="suggest-video-title">
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">COMMUNITY VIDEO SUGGESTION</p>
+            <h2 id="suggest-video-title">{exercise.name}</h2>
+          </div>
+          <button className="icon-button" type="button" aria-label="Close video suggestion" onClick={onClose}>×</button>
+        </div>
+        <form className="youtube-form" onSubmit={(event) => event.preventDefault()}>
+          <p className="muted">
+            {canSubmitToGitHub
+              ? 'Suggestions go to a GitHub issue for review. Previewing a link only changes this browser.'
+              : 'This custom exercise is stored locally. You can preview a video here, but it cannot be submitted to the shared catalog.'}
+          </p>
+          <label className="field">
+            <span>Current primary video</span>
+            <input value={currentPrimaryUrl ?? 'No current video'} readOnly />
+          </label>
+          <label className="field">
+            <span>Suggested YouTube URL</span>
+            <input
+              type="url"
+              value={suggestedUrl}
+              onChange={(event) => { setSuggestedUrl(event.target.value); setError('') }}
+              placeholder="https://youtu.be/..."
+              autoComplete="url"
+            />
+          </label>
+          {suggestedUrlError && <p className="youtube-error" role="alert">{suggestedUrlError}</p>}
+          <label className="field">
+            <span>Link type (optional)</span>
+            <select value={type} onChange={(event) => setType(event.target.value as VideoSuggestion['type'] | '')}>
+              <option value="">Not specified</option>
+              <option value="top_pick">Top pick</option>
+              <option value="alternative">Alternative</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Notes (optional)</span>
+            <textarea
+              rows={3}
+              maxLength={500}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="What makes this video a useful match?"
+            />
+          </label>
+          {error && <p className="muted" role="status">{error}</p>}
+          <div className="youtube-suggestion-actions">
+            <button className="button secondary wide-button" type="button" onClick={previewLocally}>Preview locally</button>
+            <button className="button secondary wide-button" type="button" onClick={() => void copyPatch()}>Copy JSON patch</button>
+            {issueUrl && (
+              <a className="button primary wide-button" href={issueUrl} target="_blank" rel="noopener noreferrer">
+                Continue to GitHub
+              </a>
+            )}
+          </div>
+          {canSubmitToGitHub && (
+            <p className="muted">Submitting requires a GitHub account. The automation validates the suggestion and opens a pull request; it does not update other devices until the change is merged and deployed.</p>
           )}
         </form>
       </section>

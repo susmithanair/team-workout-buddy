@@ -51,3 +51,11 @@ The app remains local-first. Without valid Supabase configuration, it uses Guest
 5. Watch the **Actions** run for the deployed URL, `https://<owner>.github.io/<repo>/`. Add that URL to Supabase **Authentication → URL Configuration** as the Site URL and an allowed Redirect URL.
 
 The deployment workflow tests the app, builds with the repository-specific Pages base path, and publishes `dist/`.
+
+## Suggesting exercise videos
+
+Exercise cards can open a prefilled **Suggest a better video** GitHub issue. The issue workflow validates the exercise and YouTube video ID, then opens or updates a pull request that adds the link to `src/data/exercises.json`. A `top_pick` suggestion becomes the primary link; an `alternative` keeps the current primary. Review the pull request before merging. After merge, the normal GitHub Pages deployment publishes the update, so it is not instant.
+
+**Preview locally** saves an override only in that browser's localStorage. **Copy JSON patch** prepares a shareable preview but does not submit anything. Sharing a team-wide update requires a GitHub account to submit the issue; GitHub Actions handles validation and pull-request creation. This adds no app backend, hosting service, auth, or shared database, and changes retain their Git history.
+
+The suggestion workflow needs GitHub Actions enabled with `contents`, `issues`, and `pull-requests` write permissions. If you deploy a fork, update `SUGGESTION_REPOSITORY_URL` in `src/App.tsx` so the issue link points to your repository.

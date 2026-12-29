@@ -1,0 +1,60 @@
+name: Suggest a better exercise video
+description: Suggest a YouTube video for an exercise in the library.
+title: "[Video Suggestion] Exercise video"
+labels:
+  - video-suggestion
+body:
+  - type: input
+    id: exercise_id
+    attributes:
+      label: Exercise ID
+      description: The catalog ID from the exercise card.
+      placeholder: cable-crunches
+    validations:
+      required: true
+  - type: input
+    id: exercise_name
+    attributes:
+      label: Exercise Name
+      description: Must match the exercise ID in the catalog.
+    validations:
+      required: true
+  - type: input
+    id: current_primary_youtube_url
+    attributes:
+      label: Current Primary YouTube URL
+      description: The current catalog link, if one exists.
+    validations:
+      required: false
+  - type: input
+    id: suggested_youtube_url
+    attributes:
+      label: Suggested YouTube URL
+      description: Use a public YouTube watch, youtu.be, or Shorts link.
+      placeholder: https://youtu.be/abcdefghijk
+    validations:
+      required: true
+  - type: dropdown
+    id: link_type
+    attributes:
+      label: Link Type
+      options:
+        - top_pick
+        - alternative
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional context about why this video is a good fit.
+      placeholder: Clear form demonstration with beginner modifications.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I confirm the video is public and accurately demonstrates this exercise.
+          required: true

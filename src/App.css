@@ -436,6 +436,174 @@
   flex: 1;
 }
 
+.teammate-management {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.teammate-management h3 {
+  margin: 0 0 4px;
+}
+
+.teammate-management .muted {
+  margin: 0;
+}
+
+.teammate-accordion-list {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.teammate-accordion {
+  overflow: hidden;
+  border: 1px solid #e2e5dc;
+  border-radius: 13px;
+  background: #fffefa;
+}
+
+.teammate-accordion > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px;
+  color: #33483b;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.teammate-accordion > summary span {
+  color: #77827a;
+  font-size: 11px;
+  text-align: right;
+}
+
+.teammate-accordion .member-editor {
+  margin: 0 9px 9px;
+  box-shadow: none;
+}
+
+.teammates-modal {
+  display: grid;
+  gap: 8px;
+}
+
+.manual-workout-modal {
+  display: grid;
+  gap: 8px;
+}
+
+.manual-selection-count {
+  margin: -3px 0;
+  color: #536157;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.manual-exercise-list {
+  display: grid;
+  max-height: min(34svh, 300px);
+  overflow-y: auto;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #e2e5dc;
+  border-radius: 12px;
+  background: #fffefa;
+}
+
+.manual-exercise-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px;
+  border-radius: 8px;
+  color: #33483b;
+  cursor: pointer;
+}
+
+.manual-exercise-option:has(input:checked) {
+  background: #edf4e9;
+}
+
+.manual-exercise-option span {
+  display: grid;
+  gap: 2px;
+}
+
+.manual-exercise-option strong {
+  font-size: 11px;
+}
+
+.manual-exercise-option small {
+  color: #77827a;
+  font-size: 9px;
+}
+
+.group-training-days {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid #e2e5dc;
+  border-radius: 12px;
+}
+
+.group-training-days legend {
+  padding: 0 4px;
+  color: #536157;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.group-training-days .muted {
+  margin: 0;
+  font-size: 11px;
+}
+
+.group-training-day-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 8px;
+}
+
+.schedule-selection-count {
+  color: #9a593b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.schedule-selection-count.complete {
+  color: #315542;
+}
+
+.add-group-member {
+  justify-self: start;
+  min-height: 34px;
+}
+
+.group-safety-note {
+  margin: -2px 0 0;
+  font-size: 11px;
+}
+
+.group-schedule-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: #fff3dc;
+  color: #73532a;
+  font-size: 12px;
+}
+
 .group-members,
 .assignment-exercises {
   display: flex;
@@ -720,6 +888,30 @@
   justify-self: start;
 }
 
+.library-video-links {
+  display: grid;
+  gap: 6px;
+  color: #49624e;
+  font-size: 11px;
+}
+
+.library-video-links summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.library-video-links a {
+  color: #49624e;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.youtube-suggestion-actions {
+  display: grid;
+  gap: 8px;
+}
+
 .library-card-actions {
   justify-content: flex-end;
   border-top: 1px solid #edf0e9;
@@ -889,6 +1081,14 @@
   color: #254333;
   font-size: 20px;
   line-height: 1;
+}
+
+.week-rule {
+  color: #718174;
+  font-size: 8px;
+  font-weight: 750;
+  line-height: 1.25;
+  text-transform: capitalize;
 }
 
 .week-focus {

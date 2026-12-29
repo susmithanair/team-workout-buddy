@@ -1,4 +1,5 @@
 import { youtubeUrlSchema } from '../types/workout.ts'
+import type { Exercise } from '../types/workout.ts'
 
 export function youtubeVideoId(value: string): string | null {
   if (!youtubeUrlSchema.safeParse(value).success) return null
@@ -8,4 +9,10 @@ export function youtubeVideoId(value: string): string | null {
   }
   const id = url.pathname.split('/').filter(Boolean).at(-1)
   return id || null
+}
+
+export function primaryYoutubeUrl(exercise: Pick<Exercise, 'youtubeUrl' | 'youtube_links'>): string | undefined {
+  return exercise.youtubeUrl
+    ?? exercise.youtube_links?.find((link) => link.type === 'top_pick')?.url
+    ?? exercise.youtube_links?.[0]?.url
 }

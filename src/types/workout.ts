@@ -9,6 +9,7 @@ export const DURATIONS = [20, 30, 45, 60] as const
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 export const WEEKDAY_FOCUS_RULES = [
   'auto',
+  'manual',
   'full_body',
   'upper',
   'lower',
@@ -58,6 +59,7 @@ export interface BuddyGroup {
   focus?: Focus
   durationMinutes?: DurationMinutes
   daysPerWeek?: number
+  trainingDays?: Weekday[]
   weekdayFocus?: WeekdayFocusMap
   excludedExerciseIds?: string[]
 }
@@ -74,6 +76,14 @@ export interface GroupAssignment {
 
 export type DayOverrideStore = Record<string, number>
 export type YoutubeLinkStore = Record<string, string>
+export type ExerciseYoutubeLinkType = 'top_pick' | 'alternative'
+export interface ExerciseYoutubeLink {
+  title: string
+  url: string
+  views?: number
+  type: ExerciseYoutubeLinkType
+  notes?: string
+}
 export type ExercisePreference = 'favorite' | 'neutral' | 'avoid'
 export type PreferencesByMember = Record<string, Record<string, ExercisePreference>>
 
@@ -88,6 +98,7 @@ export interface Exercise {
   cuesByLevel: Record<Level, string>
   swapIds: string[]
   youtubeUrl?: string
+  youtube_links?: ExerciseYoutubeLink[]
   source?: 'custom'
 }
 
@@ -114,6 +125,7 @@ export interface SessionPlan {
   warmup: PlannedSlot[]
   mainBlocks: MainBlock[]
   finisher: PlannedSlot[]
+  source?: 'manual'
 }
 
 export type PinnedPlanStore = Record<string, SessionPlan>
@@ -192,12 +204,16 @@ const buddyGroupSchema = z.object({
   memberIds: z.array(z.string().min(1)).max(16),
   focus: focusSchema.optional(),
   durationMinutes: z.union([z.literal(20), z.literal(30), z.literal(45), z.literal(60)]).optional(),
-  daysPerWeek: z.number().int().min(2).max(6).optional(),
+  daysPerWeek: z.number().int().min(2).max(7).optional(),
+  trainingDays: z.array(z.enum(WEEKDAYS)).max(7).optional(),
   weekdayFocus: weekdayFocusMapSchema.optional(),
   excludedExerciseIds: excludedExerciseIdsSchema.optional(),
 }).superRefine((group, ctx) => {
   if (new Set(group.memberIds).size !== group.memberIds.length) {
     ctx.addIssue({ code: 'custom', message: 'A buddy group cannot contain duplicate member ids.' })
+  }
+  if (group.trainingDays && new Set(group.trainingDays).size !== group.trainingDays.length) {
+    ctx.addIssue({ code: 'custom', message: 'Buddy group training days must be unique.' })
   }
 })
 
@@ -240,6 +256,7 @@ export const sessionPlanSchema = z.object({
     items: z.array(plannedSlotSchema),
   })),
   finisher: z.array(plannedSlotSchema),
+  source: z.literal('manual').optional(),
 })
 
 export const pinnedPlanStoreSchema = z.record(
@@ -265,6 +282,14 @@ export const youtubeUrlSchema = z.string().url().refine(isAllowedYoutubeUrl, {
   message: 'Use a YouTube watch, youtu.be, or Shorts URL.',
 })
 
+export const exerciseYoutubeLinkSchema = z.object({
+  title: z.string().min(1),
+  url: youtubeUrlSchema,
+  views: z.number().int().nonnegative().optional(),
+  type: z.enum(['top_pick', 'alternative']),
+  notes: z.string().max(500).optional(),
+})
+
 export const exerciseSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -280,6 +305,7 @@ export const exerciseSchema = z.object({
   }),
   swapIds: z.array(z.string()),
   youtubeUrl: youtubeUrlSchema.optional(),
+  youtube_links: z.array(exerciseYoutubeLinkSchema).optional(),
 })
 
 export const customExerciseSchema = exerciseSchema.extend({

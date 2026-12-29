@@ -36,7 +36,7 @@ interface AppStateValue {
   replaceTeam: (team: TeamConfig) => void
   updateSettings: (patch: Partial<TeamSettings>) => void
   updateMember: (id: string, patch: Partial<Member>) => void
-  addMember: () => void
+  addMember: () => string | null
   removeMember: (id: string) => void
   activeMemberId: string | null
   setActiveMemberId: (id: string | null) => void
@@ -157,7 +157,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }))
       },
       addMember: () => {
-        if (team.roster.length >= 16) return
+        if (team.roster.length >= 16) return null
         const member: Member = {
           id: crypto.randomUUID(),
           name: 'New teammate',
@@ -169,6 +169,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ? current
           : { ...current, roster: [...current.roster, member] })
         setActiveMemberId((current) => current ?? member.id)
+        return member.id
       },
       removeMember: (id) => {
         const roster = team.roster.filter((member) => member.id !== id)

@@ -14,6 +14,21 @@ import type {
 
 const EPOCH = '2026-01-01'
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u
+type ExercisePools = Record<Pattern, Exercise[]>
+
+function indexCatalog(catalog: readonly Exercise[]): ExercisePools {
+  const pools: ExercisePools = {
+    push: [],
+    pull: [],
+    hinge: [],
+    squat: [],
+    lunge: [],
+    core: [],
+    conditioning: [],
+  }
+  for (const exercise of catalog) pools[exercise.pattern].push(exercise)
+  return pools
+}
 
 export function addDays(iso: string, delta: number): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -56,6 +71,7 @@ export function emphasisFor(
     case 'pull': return 'Pull day'
     case 'conditioning': return 'Conditioning'
     case 'rest': return 'Rest day'
+    case 'manual': return 'Manual workout'
     case 'auto': break
   }
   const day = dayOfYear(date)
@@ -96,6 +112,8 @@ export function compileSession(
   const start = date < EPOCH ? addDays(date, -21) : EPOCH
   let cursor = start
   const history: { ids: string[]; muscles: Set<string> }[] = []
+  const exercisePools = indexCatalog(catalog)
+  const exercisesById = new Map(catalog.map((exercise) => [exercise.id, exercise]))
   const preferenceScores = Object.fromEntries(
     catalog.map((exercise) => [
       exercise.id,
@@ -120,6 +138,7 @@ export function compileSession(
     const preservedPlan = cursor === date ? undefined : options.plansByDate?.[cursor]
     plan = preservedPlan ?? assemblePlan(
         catalog,
+        exercisePools,
         settings,
         cursor,
         blocked,
@@ -127,7 +146,7 @@ export function compileSession(
         dayVariation,
         preferenceScores,
       )
-    history.push({ ids: slotIds(plan), muscles: mainPrimaries(plan, catalog) })
+    history.push({ ids: slotIds(plan), muscles: mainPrimariesFromIndex(plan, exercisesById) })
     cursor = addDays(cursor, 1)
     guard += 1
   }
@@ -165,6 +184,8 @@ function patternsFor(settings: TeamSettings, date: string, weekdayFocus: Weekday
       return ['pull', 'pull', 'core']
     case 'conditioning':
       return ['conditioning', 'conditioning', 'core']
+    case 'manual':
+      return []
     case 'rest':
     case 'auto':
       break
@@ -218,11 +239,23 @@ function expandPatterns(patterns: readonly Pattern[], count: number): Pattern[] 
   return expanded
 }
 
-function mix(date: string, slotKey: string, id: string, variation: number): number {
+function mixPrefix(prefix: string): number {
   let hash = 2_166_136_261
-  const value = `${date}|${slotKey}|${id}${variation === 0 ? '' : `|${variation}`}`
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index)
+  for (let index = 0; index < prefix.length; index += 1) {
+    hash ^= prefix.charCodeAt(index)
+    hash = Math.imul(hash, 16_777_619)
+  }
+  return hash
+}
+
+function mixCandidate(prefixHash: number, id: string, suffix: string): number {
+  let hash = prefixHash
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index)
+    hash = Math.imul(hash, 16_777_619)
+  }
+  for (let index = 0; index < suffix.length; index += 1) {
+    hash ^= suffix.charCodeAt(index)
     hash = Math.imul(hash, 16_777_619)
   }
   return hash >>> 0
@@ -230,6 +263,7 @@ function mix(date: string, slotKey: string, id: string, variation: number): numb
 
 function pick(args: {
   catalog: readonly Exercise[]
+  exercisePools: ExercisePools
   pattern: Pattern
   date: string
   slotKey: string
@@ -240,15 +274,19 @@ function pick(args: {
   preferenceScores: Readonly<Record<string, number>>
   preferLowJoints?: boolean
 }): Exercise {
-  const pool = args.catalog.filter((exercise) => exercise.pattern === args.pattern)
+  const pool = args.exercisePools[args.pattern]
   const source = pool.length > 0 ? pool : args.catalog
+  const tieBreakPrefix = mixPrefix(`${args.date}|${args.slotKey}|`)
+  const tieBreakSuffix = args.variation === 0 ? '' : `|${args.variation}`
   const score = (exercise: Exercise) => {
     let value = 0
     if (args.used.has(exercise.id)) value += 200
     if (args.recentIds.has(exercise.id)) value += 30
     const primary = exercise.muscles[0] ?? ''
     if (args.blockedMuscles.has(primary)) value += 50
-    value += exercise.muscles.filter((muscle) => args.blockedMuscles.has(muscle)).length * 8
+    for (const muscle of exercise.muscles) {
+      if (args.blockedMuscles.has(muscle)) value += 8
+    }
     if (args.preferLowJoints) value += exercise.jointFlags.length * 6
     value -= (args.preferenceScores[exercise.id] ?? 0) * 15
     return value
@@ -256,16 +294,19 @@ function pick(args: {
 
   let best = source[0]
   if (!best) throw new Error('Exercise catalog is empty.')
-  for (const candidate of source.slice(1)) {
-    const bestScore = score(best)
+  let bestScore = score(best)
+  for (let index = 1; index < source.length; index += 1) {
+    const candidate = source[index]
+    if (!candidate) continue
     const candidateScore = score(candidate)
     if (candidateScore < bestScore) {
       best = candidate
+      bestScore = candidateScore
       continue
     }
     if (candidateScore === bestScore) {
-      const bestMix = mix(args.date, args.slotKey, best.id, args.variation)
-      const candidateMix = mix(args.date, args.slotKey, candidate.id, args.variation)
+      const bestMix = mixCandidate(tieBreakPrefix, best.id, tieBreakSuffix)
+      const candidateMix = mixCandidate(tieBreakPrefix, candidate.id, tieBreakSuffix)
       if (candidateMix < bestMix) best = candidate
     }
   }
@@ -275,6 +316,7 @@ function pick(args: {
 
 function selectDay(
   catalog: readonly Exercise[],
+  exercisePools: ExercisePools,
   settings: TeamSettings,
   date: string,
   blockedMuscles: Set<string>,
@@ -288,6 +330,7 @@ function selectDay(
   const main = expandPatterns(patternsFor(settings, date, weekdayFocus), counts.main).map((pattern, index) =>
     pick({
       catalog,
+      exercisePools,
       pattern,
       date,
       slotKey: `main:${index}:${pattern}`,
@@ -302,6 +345,7 @@ function selectDay(
     (pattern, index) =>
       pick({
         catalog,
+        exercisePools,
         pattern,
         date,
         slotKey: `warmup:${index}:${pattern}`,
@@ -316,6 +360,7 @@ function selectDay(
   const finisher = Array.from({ length: counts.finisher }, (_, index) =>
     pick({
       catalog,
+      exercisePools,
       pattern: 'conditioning',
       date,
       slotKey: `finisher:${index}`,
@@ -344,6 +389,7 @@ function toSlots(
 
 function assemblePlan(
   catalog: readonly Exercise[],
+  exercisePools: ExercisePools,
   settings: TeamSettings,
   date: string,
   blockedMuscles: Set<string>,
@@ -352,7 +398,7 @@ function assemblePlan(
   preferenceScores: Readonly<Record<string, number>>,
 ): SessionPlan {
   const weekdayFocus = weekdayFocusForDate(settings, date)
-  if (weekdayFocus === 'rest') {
+  if (weekdayFocus === 'rest' || weekdayFocus === 'manual') {
     return {
       date,
       emphasis: emphasisFor(settings, date, weekdayFocus),
@@ -363,6 +409,7 @@ function assemblePlan(
   }
   const selected = selectDay(
     catalog,
+    exercisePools,
     settings,
     date,
     blockedMuscles,
@@ -402,10 +449,17 @@ function slotIds(plan: SessionPlan): string[] {
 }
 
 function mainPrimaries(plan: SessionPlan, catalog: readonly Exercise[]): Set<string> {
+  return mainPrimariesFromIndex(plan, new Map(catalog.map((exercise) => [exercise.id, exercise])))
+}
+
+function mainPrimariesFromIndex(
+  plan: SessionPlan,
+  exercisesById: ReadonlyMap<string, Exercise>,
+): Set<string> {
   const muscles = new Set<string>()
   for (const block of plan.mainBlocks) {
     for (const item of block.items) {
-      const primary = catalog.find((exercise) => exercise.id === item.exerciseId)?.muscles[0]
+      const primary = exercisesById.get(item.exerciseId)?.muscles[0]
       if (primary) muscles.add(primary)
     }
   }
