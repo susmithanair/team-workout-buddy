@@ -9,8 +9,9 @@ import { recommendDayPlan, recommendWeekPlan } from './recommender.ts'
 import { mergeCatalog } from './library.ts'
 import { crewPreferenceScore, sortByMemberPreference } from './preferences.ts'
 import { isSafe, listSafeSwaps, resolveExercise } from './resolve.ts'
-import { prescribe } from './scaling.ts'
+import { memberForEquipmentLimit, prescribe } from './scaling.ts'
 import {
+  buddyGroupsSchema,
   teamBackupSchema,
   teamConfigSchema,
   pinnedPlanStoreSchema,
@@ -116,6 +117,20 @@ describe('compileSession', () => {
 })
 
 describe('recommendations', () => {
+  it('limits generated exercises to the equipment available on that weekday', () => {
+    const recommendation = recommendDayPlan({
+      catalog: exercises,
+      settings: DEMO_TEAM.settings,
+      date: '2026-12-28',
+      weekdayEquipment: { mon: 'bodyweight' },
+      members: DEMO_TEAM.roster,
+    })
+
+    expect(allSlots(recommendation.plan).every((slot) => (
+      exercises.find((exercise) => exercise.id === slot.exerciseId)?.equipment === 'bodyweight'
+    ))).toBe(true)
+  })
+
   it('honors weekday focus overrides, including rest days', () => {
     const settings: TeamSettings = {
       ...DEMO_TEAM.settings,
@@ -296,6 +311,14 @@ describe('recommendations', () => {
 describe('member scaling', () => {
   const settings: TeamSettings = { daysPerWeek: 3, durationMinutes: 45, focus: 'full_body' }
 
+  it('caps a teammate profile to the equipment available on a group workout day', () => {
+    const member = { ...DEMO_TEAM.roster[0]!, equipment: 'full_gym' as const }
+    const limited = memberForEquipmentLimit(member, 'bodyweight')
+
+    expect(limited.equipment).toBe('bodyweight')
+    expect(member.equipment).toBe('full_gym')
+  })
+
   it('keeps each demo profile on safe exercises', () => {
     const plan = compileSession(exercises, settings, '2026-06-02')
     for (const member of DEMO_TEAM.roster) {
@@ -447,6 +470,23 @@ describe('share links', () => {
     }).success).toBe(true)
     expect(isDemoTeam(DEMO_TEAM)).toBe(true)
     expect(isDemoTeam(EMPTY_TEAM)).toBe(false)
+  })
+
+  it('validates weekday-specific buddy group equipment settings', () => {
+    expect(buddyGroupsSchema.safeParse([{
+      id: 'crew',
+      name: 'Crew',
+      memberIds: ['demo-alex'],
+      daysPerWeek: 2,
+      trainingDays: ['mon', 'fri'],
+      weekdayEquipment: { mon: 'bodyweight', fri: 'dumbbells' },
+    }]).success).toBe(true)
+    expect(buddyGroupsSchema.safeParse([{
+      id: 'crew',
+      name: 'Crew',
+      memberIds: ['demo-alex'],
+      weekdayEquipment: { mon: 'kettlebells' },
+    }]).success).toBe(false)
   })
 
   it('round-trips the demo team through a url-safe hash', () => {

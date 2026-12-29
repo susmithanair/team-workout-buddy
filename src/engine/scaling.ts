@@ -1,5 +1,6 @@
 import type {
   Exercise,
+  Equipment,
   Level,
   Member,
   Pattern,
@@ -16,6 +17,11 @@ const EQUIPMENT_RANK = {
 
 export function equipmentAllows(memberEquipment: Member['equipment'], exerciseEquipment: Exercise['equipment']): boolean {
   return EQUIPMENT_RANK[memberEquipment] >= EQUIPMENT_RANK[exerciseEquipment]
+}
+
+export function memberForEquipmentLimit(member: Member, equipmentLimit?: Equipment): Member {
+  if (!equipmentLimit || EQUIPMENT_RANK[member.equipment] <= EQUIPMENT_RANK[equipmentLimit]) return member
+  return { ...member, equipment: equipmentLimit }
 }
 
 export function prescribe(

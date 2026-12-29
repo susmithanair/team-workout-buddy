@@ -15,7 +15,7 @@ import { preferenceFor, sortByMemberPreference } from './engine/preferences.ts'
 import { assignmentToPlan, manualWorkoutPlan, removeMemberFromBuddyGroups, trainingDaysForGroup } from './engine/groups.ts'
 import { buildGroupRecap } from './engine/recap.ts'
 import { isSafe, listSafeSwaps, resolveExercise } from './engine/resolve.ts'
-import { prescribe } from './engine/scaling.ts'
+import { memberForEquipmentLimit, prescribe } from './engine/scaling.ts'
 import { formatClock, formatLongDate, todayISO } from './lib/dates.ts'
 import { primeAudio, playTimerChime, pulseVibration } from './lib/feedback.ts'
 import {
@@ -65,6 +65,7 @@ import {
   type CustomExercise,
   type BuddyGroup,
   type DayOverrideStore,
+  type Equipment,
   type ExercisePreference,
   type Exercise,
   type GroupAssignment,
@@ -77,6 +78,7 @@ import {
   type SessionLog,
   type SessionPlan,
   type TeamSettings,
+  type WeekdayEquipmentMap,
   type Weekday,
   type WeekdayFocusRule,
   type WeekdayFocusMap,
@@ -188,6 +190,10 @@ function WorkoutBuddy() {
   const visibleMembers = selectedGroup
     ? team.roster.filter((member) => selectedGroup.memberIds.includes(member.id))
     : team.roster
+  const equipmentLimitForDate = selectedGroup?.weekdayEquipment?.[weekdayForDate(date)]
+  const planMember = activeMember
+    ? memberForEquipmentLimit(activeMember, equipmentLimitForDate)
+    : null
   const plannerPreferences = useMemo(
     () => selectedGroup ? {} : preferencesByMember,
     [preferencesByMember, selectedGroup],
@@ -244,6 +250,7 @@ function WorkoutBuddy() {
       catalog,
       settings: plannerSettings,
       anchorDate: weekStartDate,
+      weekdayEquipment: selectedGroup?.weekdayEquipment,
       members: visibleMembers,
       preferencesByMember: plannerPreferences,
       recentCheckIns: logs,
@@ -263,6 +270,7 @@ function WorkoutBuddy() {
       pinnedPlans,
       plannerPreferences,
       plannerSettings,
+      selectedGroup?.weekdayEquipment,
       visibleMembers,
       variationCounts,
     ],
@@ -273,6 +281,7 @@ function WorkoutBuddy() {
       catalog,
       settings: plannerSettings,
       date,
+      weekdayEquipment: selectedGroup?.weekdayEquipment,
       members: visibleMembers,
       preferencesByMember: plannerPreferences,
       recentCheckIns: logs,
@@ -746,21 +755,24 @@ function WorkoutBuddy() {
     dateLabel: formatLongDate(date),
     settings: plannerSettings,
     emphasis: plan.emphasis,
-    entries: team.roster.map((member) => {
+    entries: (selectedGroup ? visibleMembers : team.roster).map((member) => {
+      const effectiveMember = selectedGroup
+        ? memberForEquipmentLimit(member, equipmentLimitForDate)
+        : member
       const lines = planSlots.map((slot) => {
         const programmed = exerciseById(catalog, slot.exerciseId)
         if (!programmed) return 'Unavailable exercise'
         const override = swaps[date]?.[member.id]?.[slot.slotId]
         const result = resolveExercise(
           programmed,
-          member,
+          effectiveMember,
           catalog,
           override,
           preferencesByMember,
           plannerSettings.excludedExerciseIds ?? [],
         )
         if (!result.exercise) return `${programmed.name} — skipped (blocked)`
-        const prescription = prescribe(result.exercise, member, plannerSettings, slot.section)
+        const prescription = prescribe(result.exercise, effectiveMember, plannerSettings, slot.section)
         return `${result.exercise.name} — ${prescription.sets} x ${prescription.reps}`
       })
       const log = logs.find((entry) => entry.date === date && entry.memberId === member.id)
@@ -792,6 +804,7 @@ function WorkoutBuddy() {
       catalog,
       settings: plannerSettings,
       date,
+      weekdayEquipment: selectedGroup?.weekdayEquipment,
       members: visibleMembers,
       preferencesByMember: plannerPreferences,
       recentCheckIns: logs,
@@ -1204,7 +1217,7 @@ function WorkoutBuddy() {
             </div>
             {selectedGroup && (
               <p className="muted group-safety-note">
-                {selectedGroup.name} uses shared workout settings. The teammate switcher is only for that person’s safety-adjusted view; personal swaps and preferences are off in group mode.
+                {selectedGroup.name} uses shared workout settings. {WEEKDAY_NAMES[weekdayForDate(date)]} is {equipmentLimitForDate ? `capped at ${EQUIPMENT_LABEL[equipmentLimitForDate]}` : 'using each teammate’s equipment setting'}; teammate profiles can still be more restrictive. Personal swaps and preferences are off in group mode.
               </p>
             )}
 
@@ -1361,7 +1374,7 @@ function WorkoutBuddy() {
               </div>
             )}
 
-            {activeMember && (
+            {activeMember && planMember && (
               <>
             {planSlots.length === 0 ? (
               <p className="empty-state">
@@ -1382,7 +1395,7 @@ function WorkoutBuddy() {
                 date={date}
                 catalog={catalog}
                 excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
-                member={activeMember}
+                member={planMember}
                 reasonsBySlot={reasonsBySlot}
                 preferencesByMember={plannerPreferences}
                 onPreferenceChange={(exerciseId, preference) => setExercisePreference(activeMember.id, exerciseId, preference)}
@@ -1404,7 +1417,7 @@ function WorkoutBuddy() {
                   date={date}
                   catalog={catalog}
                   excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
-                  member={activeMember}
+                  member={planMember}
                   reasonsBySlot={reasonsBySlot}
                   preferencesByMember={plannerPreferences}
                   onPreferenceChange={(exerciseId, preference) => setExercisePreference(activeMember.id, exerciseId, preference)}
@@ -1425,7 +1438,7 @@ function WorkoutBuddy() {
                 date={date}
                 catalog={catalog}
                 excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
-                member={activeMember}
+                member={planMember}
                 reasonsBySlot={reasonsBySlot}
                 preferencesByMember={plannerPreferences}
                 onPreferenceChange={(exerciseId, preference) => setExercisePreference(activeMember.id, exerciseId, preference)}
@@ -1444,7 +1457,7 @@ function WorkoutBuddy() {
             {swapSlot && (
               <SwapModal
                 slot={swapSlot}
-                member={activeMember}
+                member={planMember}
                 catalog={catalog}
                 excludedExerciseIds={plannerSettings.excludedExerciseIds ?? []}
                 preferences={preferencesByMember[activeMember.id] ?? {}}
@@ -1620,6 +1633,17 @@ function updateWeekdayFocus(
   return next
 }
 
+function updateWeekdayEquipment(
+  current: WeekdayEquipmentMap | undefined,
+  weekday: Weekday,
+  equipment: Equipment | undefined,
+): WeekdayEquipmentMap | undefined {
+  const next = { ...current }
+  if (equipment === undefined) delete next[weekday]
+  else next[weekday] = equipment
+  return Object.keys(next).length > 0 ? next : undefined
+}
+
 function RecommendationRuleEditor({
   weekdayFocus,
   excludedExerciseIds,
@@ -1729,6 +1753,7 @@ function BuddyGroupsManager({
             const existingAssignments = assignments.filter((assignment) => assignment.groupId === group.id)
             const sessionsPerWeek = group.daysPerWeek ?? teamSettings.daysPerWeek
             const selectedTrainingDays = group.trainingDays ?? []
+            const equipmentDays = sessionsPerWeek === 7 ? WEEKDAYS : selectedTrainingDays
             const scheduleReady = trainingDaysForGroup(group, teamSettings.daysPerWeek) !== null
             return (
               <article className="panel group-card" key={group.id}>
@@ -1815,6 +1840,36 @@ function BuddyGroupsManager({
                     </span>
                   </fieldset>
                 )}
+                <fieldset className="group-training-days group-equipment-days">
+                  <legend>Equipment by workout day</legend>
+                  <p className="muted">Set the day’s maximum equipment. A teammate’s own profile can still be more restrictive.</p>
+                  {equipmentDays.length === 0 ? (
+                    <p className="muted">Choose workout days above to set their equipment.</p>
+                  ) : (
+                    <div className="group-training-day-options">
+                      {equipmentDays.map((weekday) => (
+                        <label className="field" key={weekday}>
+                          <span>{WEEKDAY_NAMES[weekday]}</span>
+                          <select
+                            value={group.weekdayEquipment?.[weekday] ?? ''}
+                            onChange={(event) => onUpdate(group.id, {
+                              weekdayEquipment: updateWeekdayEquipment(
+                                group.weekdayEquipment,
+                                weekday,
+                                event.target.value ? event.target.value as Equipment : undefined,
+                              ),
+                            })}
+                          >
+                            <option value="">Use teammate equipment</option>
+                            <option value="bodyweight">Bodyweight only</option>
+                            <option value="dumbbells">Dumbbells</option>
+                            <option value="full_gym">Full gym</option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
                 <RecommendationRuleEditor
                   weekdayFocus={group.weekdayFocus ?? {}}
                   excludedExerciseIds={group.excludedExerciseIds ?? []}
@@ -1941,13 +1996,14 @@ function AssignWorkoutModal({
       catalog,
       settings,
       date,
+      weekdayEquipment: group.weekdayEquipment,
       members,
       preferencesByMember: groupPreferences,
       recentCheckIns,
       variation: dayOverrides[date] ?? 0,
       previousVariations: dayOverrides,
     }).plan,
-    [catalog, date, dayOverrides, groupPreferences, members, recentCheckIns, settings],
+    [catalog, date, dayOverrides, group.weekdayEquipment, groupPreferences, members, recentCheckIns, settings],
   )
   const generatedIds = allSlots(generatedPlan).map((slot) => slot.exerciseId)
   const safeMemberCount = group.memberIds.length

@@ -28,6 +28,7 @@ export type DurationMinutes = (typeof DURATIONS)[number]
 export type Weekday = (typeof WEEKDAYS)[number]
 export type WeekdayFocusRule = (typeof WEEKDAY_FOCUS_RULES)[number]
 export type WeekdayFocusMap = Partial<Record<Weekday, WeekdayFocusRule>>
+export type WeekdayEquipmentMap = Partial<Record<Weekday, Equipment>>
 export type Section = 'warmup' | 'main' | 'finisher'
 
 export interface Member {
@@ -60,6 +61,7 @@ export interface BuddyGroup {
   durationMinutes?: DurationMinutes
   daysPerWeek?: number
   trainingDays?: Weekday[]
+  weekdayEquipment?: WeekdayEquipmentMap
   weekdayFocus?: WeekdayFocusMap
   excludedExerciseIds?: string[]
 }
@@ -206,6 +208,7 @@ const buddyGroupSchema = z.object({
   durationMinutes: z.union([z.literal(20), z.literal(30), z.literal(45), z.literal(60)]).optional(),
   daysPerWeek: z.number().int().min(2).max(7).optional(),
   trainingDays: z.array(z.enum(WEEKDAYS)).max(7).optional(),
+  weekdayEquipment: z.partialRecord(z.enum(WEEKDAYS), equipmentSchema).optional(),
   weekdayFocus: weekdayFocusMapSchema.optional(),
   excludedExerciseIds: excludedExerciseIdsSchema.optional(),
 }).superRefine((group, ctx) => {

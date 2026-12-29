@@ -1,4 +1,5 @@
 import type {
+  Equipment,
   Exercise,
   Member,
   PinnedPlanStore,
@@ -6,15 +7,18 @@ import type {
   SessionLog,
   SessionPlan,
   TeamSettings,
+  WeekdayEquipmentMap,
 } from '../types/workout.ts'
-import { addDays, allSlots, compileSession, weekdayFocusForDate } from './planner.ts'
+import { addDays, allSlots, compileSession, weekdayFocusForDate, weekdayForDate } from './planner.ts'
 import { preferenceFor } from './preferences.ts'
 import { resolveExercise } from './resolve.ts'
+import { equipmentAllows, memberForEquipmentLimit } from './scaling.ts'
 
 export interface DayRecommendationInput {
   catalog: readonly Exercise[]
   settings: TeamSettings
   date: string
+  weekdayEquipment?: WeekdayEquipmentMap
   members?: readonly Member[]
   preferencesByMember?: PreferencesByMember
   recentCheckIns?: readonly SessionLog[]
@@ -59,9 +63,12 @@ export function recommendDayPlan(input: DayRecommendationInput): DayRecommendati
     ...(input.excludedExerciseIds ?? []),
   ])]
   const excluded = new Set(excludedIds)
-  const availableCatalog = input.catalog.filter((exercise) => !excluded.has(exercise.id))
+  const equipmentLimit: Equipment | undefined = input.weekdayEquipment?.[weekdayForDate(input.date)]
+  const availableCatalog = input.catalog.filter((exercise) =>
+    !excluded.has(exercise.id) && (!equipmentLimit || equipmentAllows(equipmentLimit, exercise.equipment)),
+  )
   const preferences = input.preferencesByMember ?? {}
-  const members = input.members ?? []
+  const members = (input.members ?? []).map((member) => memberForEquipmentLimit(member, equipmentLimit))
   const conflicts: string[] = []
 
   if (!DATE_PATTERN.test(input.date)) {
@@ -81,7 +88,9 @@ export function recommendDayPlan(input: DayRecommendationInput): DayRecommendati
     return {
       plan: emptyPlan(input.date, 'No available movements'),
       reasonsBySlot: {},
-      conflicts: ['Every catalog exercise is explicitly excluded. Remove an exclusion to build a plan.'],
+      conflicts: [equipmentLimit
+        ? `No catalog exercises fit the ${equipmentLimit.replaceAll('_', ' ')} availability and exercise exclusions.`
+        : 'Every catalog exercise is explicitly excluded. Remove an exclusion to build a plan.'],
     }
   }
 

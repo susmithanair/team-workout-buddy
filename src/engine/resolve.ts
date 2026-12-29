@@ -157,7 +157,7 @@ function substitutionReason(
   const reasons: string[] = []
   if (excludedExerciseIds.includes(programmed.id)) reasons.push('this movement is explicitly excluded')
   if (!equipmentAllows(member.equipment, programmed.equipment)) {
-    reasons.push(`uses gear ${member.name} has`)
+    reasons.push(`needs equipment beyond ${member.name}'s available setup`)
   }
   const joints = programmed.jointFlags.filter((joint) => member.excludedJoints.includes(joint))
   if (joints.length > 0) reasons.push(`avoids ${joints.join(', ')}`)
