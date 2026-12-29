@@ -428,6 +428,10 @@ describe('YouTube links and backups', () => {
     expect(youtubeUrlSchema.safeParse('http://youtu.be/abc123').success).toBe(false)
   })
 
+  it('provides a valid YouTube tutorial for every built-in exercise', () => {
+    expect(exercises.every((exercise) => youtubeUrlSchema.safeParse(exercise.youtubeUrl).success)).toBe(true)
+  })
+
   it('imports old team backups and validates optional versioned feature data', () => {
     expect(teamBackupSchema.safeParse(DEMO_TEAM).success).toBe(true)
     expect(teamBackupSchema.safeParse({

@@ -630,6 +630,28 @@ function WorkoutBuddy() {
     showSuccess('Custom exercise saved in your library.')
   }
 
+  const saveExerciseVideo = (exercise: Exercise, url: string | null) => {
+    if (exercise.source === 'custom') {
+      setCustomExercises((current) => current.map((item) => (
+        item.id === exercise.id ? { ...item, youtubeUrl: url ?? undefined } : item
+      )))
+      setYoutubeLinks((current) => {
+        const next = { ...current }
+        delete next[exercise.id]
+        return next
+      })
+    } else {
+      setYoutubeLinks((current) => {
+        if (url) return { ...current, [exercise.id]: url }
+        const next = { ...current }
+        delete next[exercise.id]
+        return next
+      })
+    }
+    setYoutubeExercise(null)
+    showSuccess(url ? 'Exercise video link saved on this device.' : 'Exercise video link removed.')
+  }
+
   const deleteLibraryExercise = (exerciseId: string) => {
     setCustomExercises((current) => current.filter((item) => item.id !== exerciseId))
     setYoutubeLinks((current) => {
@@ -927,6 +949,7 @@ function WorkoutBuddy() {
                       if (activeMember) setExercisePreference(activeMember.id, exercise.id, value)
                     }}
                     onEdit={() => editExercise(exercise)}
+                    onEditVideo={() => setYoutubeExercise(exercise)}
                     onClone={() => cloneExercise(exercise)}
                     onDelete={() => {
                       if (exercise.source === 'custom') deleteLibraryExercise(exercise.id)
@@ -940,6 +963,14 @@ function WorkoutBuddy() {
                 exercise={exerciseDraft}
                 onClose={() => setExerciseDraft(null)}
                 onSave={saveLibraryExercise}
+              />
+            )}
+            {youtubeExercise && (
+              <YoutubeLinkModal
+                exercise={youtubeExercise}
+                currentUrl={youtubeLinks[youtubeExercise.id] ?? youtubeExercise.youtubeUrl ?? ''}
+                onClose={() => setYoutubeExercise(null)}
+                onSave={(url) => saveExerciseVideo(youtubeExercise, url)}
               />
             )}
           </section>
@@ -1206,16 +1237,7 @@ function WorkoutBuddy() {
                 exercise={youtubeExercise}
                 currentUrl={youtubeLinks[youtubeExercise.id] ?? youtubeExercise.youtubeUrl ?? ''}
                 onClose={() => setYoutubeExercise(null)}
-                onSave={(url) => {
-                  setYoutubeLinks((current) => {
-                    if (url) return { ...current, [youtubeExercise.id]: url }
-                    const next = { ...current }
-                    delete next[youtubeExercise.id]
-                    return next
-                  })
-                  setYoutubeExercise(null)
-                  showSuccess(url ? 'Exercise video link saved on this device.' : 'Exercise video link removed.')
-                }}
+                onSave={(url) => saveExerciseVideo(youtubeExercise, url)}
               />
             )}
               </>
@@ -1938,6 +1960,7 @@ function LibraryExerciseCard({
   youtubeUrl,
   onPreferenceChange,
   onEdit,
+  onEditVideo,
   onClone,
   onDelete,
 }: {
@@ -1947,6 +1970,7 @@ function LibraryExerciseCard({
   youtubeUrl?: string
   onPreferenceChange: (value: ExercisePreference) => void
   onEdit: () => void
+  onEditVideo: () => void
   onClone: () => void
   onDelete: () => void
 }) {
@@ -1962,7 +1986,11 @@ function LibraryExerciseCard({
       </div>
       <p className="library-metadata">{exercise.muscles.join(', ')}{exercise.jointFlags.length ? ` · Joints: ${exercise.jointFlags.join(', ')}` : ''}</p>
       <p className="exercise-cue">{exercise.cue}</p>
+      {youtubeUrl && <YoutubePreview url={youtubeUrl} exerciseName={exercise.name} />}
       {youtubeUrl && <a className="text-button library-watch" href={youtubeUrl} target="_blank" rel="noopener noreferrer">Watch video ↗</a>}
+      <button className="text-button" type="button" onClick={onEditVideo}>
+        {youtubeUrl ? 'Edit video link' : 'Add video link'}
+      </button>
       <PreferenceActions preference={preference} onSet={onPreferenceChange} disabled={preferenceDisabled} />
       <div className="library-card-actions">
         {isCustom ? (

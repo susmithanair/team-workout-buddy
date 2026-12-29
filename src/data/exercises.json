@@ -1,6 +1,7 @@
 [
   {
     "id": "wall-chest-press",
+    "youtubeUrl": "https://youtu.be/wIPJvBQs7RA",
     "name": "Wall Chest Press",
     "pattern": "push",
     "muscles": ["chest", "shoulders"],
@@ -16,6 +17,7 @@
   },
   {
     "id": "wall-press",
+    "youtubeUrl": "https://youtu.be/jGCQP__elxY",
     "name": "Wall Shoulder Press",
     "pattern": "push",
     "muscles": ["shoulders", "triceps"],
@@ -31,6 +33,7 @@
   },
   {
     "id": "towel-pressdown",
+    "youtubeUrl": "https://youtu.be/Jc_1JUhvZlo",
     "name": "Towel Pressdown",
     "pattern": "push",
     "muscles": ["triceps", "chest"],
@@ -46,6 +49,7 @@
   },
   {
     "id": "push-up",
+    "youtubeUrl": "https://youtu.be/WDIpL0pjun0",
     "name": "Push-up",
     "pattern": "push",
     "muscles": ["chest", "triceps"],
@@ -61,6 +65,7 @@
   },
   {
     "id": "knee-push-up",
+    "youtubeUrl": "https://youtu.be/WcHtt6zT3Go",
     "name": "Knee Push-up",
     "pattern": "push",
     "muscles": ["chest", "triceps"],
@@ -76,6 +81,7 @@
   },
   {
     "id": "incline-push-up",
+    "youtubeUrl": "https://youtu.be/Gvm5Q29UHbk",
     "name": "Incline Push-up",
     "pattern": "push",
     "muscles": ["chest", "shoulders"],
@@ -91,6 +97,7 @@
   },
   {
     "id": "db-floor-press",
+    "youtubeUrl": "https://youtu.be/riT31sLb8HU",
     "name": "Dumbbell Floor Press",
     "pattern": "push",
     "muscles": ["chest", "triceps"],
@@ -106,6 +113,7 @@
   },
   {
     "id": "db-shoulder-press",
+    "youtubeUrl": "https://youtu.be/0JfYxMRsUCQ",
     "name": "Dumbbell Shoulder Press",
     "pattern": "push",
     "muscles": ["shoulders", "triceps"],
@@ -121,6 +129,7 @@
   },
   {
     "id": "db-overhead-extension",
+    "youtubeUrl": "https://youtu.be/YbX7Wd8jQ-Q",
     "name": "Dumbbell Overhead Extension",
     "pattern": "push",
     "muscles": ["triceps", "shoulders"],
@@ -136,6 +145,7 @@
   },
   {
     "id": "bench-press",
+    "youtubeUrl": "https://youtu.be/hWbUlkb5Ms4",
     "name": "Barbell Bench Press",
     "pattern": "push",
     "muscles": ["chest", "triceps"],
@@ -151,6 +161,7 @@
   },
   {
     "id": "door-row",
+    "youtubeUrl": "https://youtu.be/r8NzhNe9Res",
     "name": "Door Row",
     "pattern": "pull",
     "muscles": ["back", "biceps"],
@@ -166,6 +177,7 @@
   },
   {
     "id": "backpack-row",
+    "youtubeUrl": "https://youtu.be/NKaFDVuMoQs",
     "name": "Backpack Row",
     "pattern": "pull",
     "muscles": ["back", "biceps"],
@@ -181,6 +193,7 @@
   },
   {
     "id": "towel-curl",
+    "youtubeUrl": "https://youtu.be/p8z4fhUWhP4",
     "name": "Towel Curl",
     "pattern": "pull",
     "muscles": ["biceps", "back"],
@@ -196,6 +209,7 @@
   },
   {
     "id": "db-row",
+    "youtubeUrl": "https://youtu.be/gfUg6qWohTk",
     "name": "Dumbbell Row",
     "pattern": "pull",
     "muscles": ["back", "biceps"],
@@ -211,6 +225,7 @@
   },
   {
     "id": "db-curl",
+    "youtubeUrl": "https://youtu.be/av7-8igSXTs",
     "name": "Dumbbell Curl",
     "pattern": "pull",
     "muscles": ["biceps", "back"],
@@ -226,6 +241,7 @@
   },
   {
     "id": "db-rear-delt",
+    "youtubeUrl": "https://youtu.be/9WpNWAM782Y",
     "name": "Dumbbell Rear Delt Raise",
     "pattern": "pull",
     "muscles": ["rear_delts", "back"],
@@ -241,6 +257,7 @@
   },
   {
     "id": "lat-pulldown",
+    "youtubeUrl": "https://youtu.be/SALxEARiMkw",
     "name": "Lat Pulldown",
     "pattern": "pull",
     "muscles": ["back", "biceps"],
@@ -256,6 +273,7 @@
   },
   {
     "id": "hip-hinge",
+    "youtubeUrl": "https://youtu.be/sinpFajtRPw",
     "name": "Hip Hinge",
     "pattern": "hinge",
     "muscles": ["hamstrings", "glutes"],
@@ -271,6 +289,7 @@
   },
   {
     "id": "glute-bridge",
+    "youtubeUrl": "https://youtu.be/PhTDzR0TpZs",
     "name": "Glute Bridge",
     "pattern": "hinge",
     "muscles": ["glutes", "hamstrings"],
@@ -286,6 +305,7 @@
   },
   {
     "id": "db-rdl",
+    "youtubeUrl": "https://youtu.be/uhghy9pFIPY",
     "name": "Dumbbell Romanian Deadlift",
     "pattern": "hinge",
     "muscles": ["hamstrings", "glutes"],
@@ -301,6 +321,7 @@
   },
   {
     "id": "barbell-rdl",
+    "youtubeUrl": "https://youtu.be/_oyxCn2iSjU",
     "name": "Barbell Romanian Deadlift",
     "pattern": "hinge",
     "muscles": ["hamstrings", "glutes"],
@@ -316,6 +337,7 @@
   },
   {
     "id": "bodyweight-squat",
+    "youtubeUrl": "https://youtu.be/8uoaYwS6iFM",
     "name": "Bodyweight Squat",
     "pattern": "squat",
     "muscles": ["quads", "glutes"],
@@ -331,6 +353,7 @@
   },
   {
     "id": "box-squat",
+    "youtubeUrl": "https://youtu.be/rRihE4weYg4",
     "name": "Box Squat",
     "pattern": "squat",
     "muscles": ["quads", "glutes"],
@@ -346,6 +369,7 @@
   },
   {
     "id": "wall-sit",
+    "youtubeUrl": "https://youtu.be/RG7z0P9qrLk",
     "name": "Wall Sit",
     "pattern": "squat",
     "muscles": ["quads", "glutes"],
@@ -361,6 +385,7 @@
   },
   {
     "id": "goblet-squat",
+    "youtubeUrl": "https://youtu.be/CkFzgR55gho",
     "name": "Goblet Squat",
     "pattern": "squat",
     "muscles": ["quads", "glutes"],
@@ -376,6 +401,7 @@
   },
   {
     "id": "back-squat",
+    "youtubeUrl": "https://youtu.be/-bJIpOq-LWk",
     "name": "Barbell Back Squat",
     "pattern": "squat",
     "muscles": ["quads", "glutes"],
@@ -391,6 +417,7 @@
   },
   {
     "id": "reverse-lunge",
+    "youtubeUrl": "https://youtu.be/6rKA_et3dGk",
     "name": "Reverse Lunge",
     "pattern": "lunge",
     "muscles": ["glutes", "quads"],
@@ -406,6 +433,7 @@
   },
   {
     "id": "step-up",
+    "youtubeUrl": "https://youtu.be/tQ5EhfnETls",
     "name": "Step-up",
     "pattern": "lunge",
     "muscles": ["quads", "glutes"],
@@ -421,6 +449,7 @@
   },
   {
     "id": "split-squat",
+    "youtubeUrl": "https://youtu.be/9dY_Vxm_yiY",
     "name": "Dumbbell Split Squat",
     "pattern": "lunge",
     "muscles": ["quads", "glutes"],
@@ -436,6 +465,7 @@
   },
   {
     "id": "walking-lunge",
+    "youtubeUrl": "https://youtu.be/vYfp2t4XgqQ",
     "name": "Walking Lunge",
     "pattern": "lunge",
     "muscles": ["quads", "glutes"],
@@ -451,6 +481,7 @@
   },
   {
     "id": "dead-bug",
+    "youtubeUrl": "https://youtu.be/BZYaCzbP09M",
     "name": "Dead Bug",
     "pattern": "core",
     "muscles": ["abs", "hip_flexors"],
@@ -466,6 +497,7 @@
   },
   {
     "id": "standing-side-bend",
+    "youtubeUrl": "https://youtu.be/Vko-SJok-fk",
     "name": "Standing Side Bend",
     "pattern": "core",
     "muscles": ["obliques", "abs"],
@@ -481,6 +513,7 @@
   },
   {
     "id": "bird-dog",
+    "youtubeUrl": "https://youtu.be/ZdAHe9_HeEw",
     "name": "Bird Dog",
     "pattern": "core",
     "muscles": ["erectors", "glutes"],
@@ -496,6 +529,7 @@
   },
   {
     "id": "heel-tap",
+    "youtubeUrl": "https://youtu.be/Xxv-9mA3qLc",
     "name": "Heel Tap",
     "pattern": "core",
     "muscles": ["hip_flexors", "abs"],
@@ -511,6 +545,7 @@
   },
   {
     "id": "plank",
+    "youtubeUrl": "https://youtu.be/A2b2EmIg0dA",
     "name": "Plank",
     "pattern": "core",
     "muscles": ["abs", "shoulders"],
@@ -526,6 +561,7 @@
   },
   {
     "id": "side-plank",
+    "youtubeUrl": "https://youtu.be/N_s9em1xTqU",
     "name": "Side Plank",
     "pattern": "core",
     "muscles": ["obliques", "shoulders"],
@@ -541,6 +577,7 @@
   },
   {
     "id": "march-in-place",
+    "youtubeUrl": "https://youtu.be/u1gmWFvEluM",
     "name": "March in Place",
     "pattern": "conditioning",
     "muscles": ["calves", "hips"],
@@ -556,6 +593,7 @@
   },
   {
     "id": "jumping-jacks",
+    "youtubeUrl": "https://youtu.be/uLVt6u15L98",
     "name": "Jumping Jacks",
     "pattern": "conditioning",
     "muscles": ["cardio", "calves"],
@@ -571,6 +609,7 @@
   },
   {
     "id": "shadow-box",
+    "youtubeUrl": "https://youtu.be/fWfsbL2ulj8",
     "name": "Shadow Box",
     "pattern": "conditioning",
     "muscles": ["shoulders", "cardio"],
@@ -586,6 +625,7 @@
   },
   {
     "id": "farmer-carry",
+    "youtubeUrl": "https://youtu.be/z7E_YU9P1jU",
     "name": "Farmer Carry",
     "pattern": "conditioning",
     "muscles": ["grip", "abs"],
@@ -601,6 +641,7 @@
   },
   {
     "id": "mountain-climber",
+    "youtubeUrl": "https://youtu.be/4edD9cyQF6I",
     "name": "Mountain Climber",
     "pattern": "conditioning",
     "muscles": ["abs", "cardio"],
@@ -616,6 +657,7 @@
   },
   {
     "id": "bike-intervals",
+    "youtubeUrl": "https://youtu.be/fQqndzvURAU",
     "name": "Bike Intervals",
     "pattern": "conditioning",
     "muscles": ["aerobic", "quads"],
