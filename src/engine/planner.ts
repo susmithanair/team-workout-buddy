@@ -1,5 +1,6 @@
 import { PATTERN_LABEL } from '../lib/labels.ts'
 import { crewPreferenceScore } from './preferences.ts'
+import { WEEKDAYS } from '../types/workout.ts'
 import type {
   Exercise,
   Pattern,
@@ -19,6 +20,10 @@ export function addDays(iso: string, delta: number): string {
   const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1))
   date.setUTCDate(date.getUTCDate() + delta)
   return date.toISOString().slice(0, 10)
+}
+
+export function weekStartMonday(iso: string): string {
+  return addDays(iso, -WEEKDAYS.indexOf(weekdayForDate(iso)))
 }
 
 export function weekdayForDate(iso: string): Weekday {

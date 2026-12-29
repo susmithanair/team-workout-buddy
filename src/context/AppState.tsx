@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { DEMO_TEAM, EMPTY_TEAM, isDemoTeam } from '../data/demo.ts'
+import { EMPTY_TEAM, isDemoTeam } from '../data/demo.ts'
 import { decodeTeamHash } from '../lib/share.ts'
 import {
   loadActiveMemberId,
@@ -53,7 +53,6 @@ interface AppStateValue {
   setPrefs: (prefs: TimerPrefs) => void
   notice: Notice | null
   setNotice: (notice: Notice | null) => void
-  resetDemo: () => void
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null)
@@ -227,14 +226,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setPrefs: setPrefsState,
       notice,
       setNotice,
-      resetDemo: () => {
-        const demo = structuredClone(DEMO_TEAM)
-        saveDemoTeamExplicitlySelected(true)
-        setTeam(demo)
-        setActiveMemberId(demo.roster[0].id)
-        setSwaps({})
-        setNotice({ tone: 'ok', text: 'Demo team restored. Check-ins already on this phone were kept.' })
-      },
     }
   }, [activeMember, checks, logs, notice, prefs, swaps, team])
 

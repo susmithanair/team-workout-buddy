@@ -532,11 +532,6 @@
   padding: 8px 4px;
 }
 
-.reset-button {
-  margin-top: 10px;
-  color: #876247;
-}
-
 .icon-button {
   display: inline-grid;
   width: 36px;
@@ -783,6 +778,11 @@
   min-height: 36px;
   padding: 7px 10px;
   font-size: 10px;
+}
+
+.week-planner > .action-help {
+  margin: -5px 0 0;
+  font-size: 11px;
 }
 
 .recommendation-conflicts {

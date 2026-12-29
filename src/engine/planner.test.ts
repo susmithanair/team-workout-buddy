@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEMO_TEAM, EMPTY_TEAM, isDemoTeam } from '../data/demo.ts'
 import { decodeTeamHash, encodeTeam } from '../lib/share.ts'
 import { exercises } from './catalog.ts'
-import { addDays, allSlots, compileSession, emphasisFor, primaryMuscles } from './planner.ts'
+import { addDays, allSlots, compileSession, emphasisFor, primaryMuscles, weekStartMonday } from './planner.ts'
 import { buildGroupRecap } from './recap.ts'
 import { assignmentToPlan, removeMemberFromBuddyGroups } from './groups.ts'
 import { recommendDayPlan, recommendWeekPlan } from './recommender.ts'
@@ -26,6 +26,11 @@ describe('date navigation', () => {
   it('moves backward across month and year boundaries', () => {
     expect(addDays('2027-01-01', -1)).toBe('2026-12-31')
     expect(addDays('2026-12-28', -1)).toBe('2026-12-27')
+  })
+
+  it('keeps the selected date within its Monday-to-Sunday week', () => {
+    expect(weekStartMonday('2026-12-30')).toBe('2026-12-28')
+    expect(weekStartMonday('2027-01-03')).toBe('2026-12-28')
   })
 })
 

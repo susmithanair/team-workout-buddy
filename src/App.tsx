@@ -8,7 +8,7 @@ import {
 } from './data/repository.ts'
 import { isDemoTeam } from './data/demo.ts'
 import { exercises, exerciseById } from './engine/catalog.ts'
-import { addDays, allSlots } from './engine/planner.ts'
+import { addDays, allSlots, weekStartMonday } from './engine/planner.ts'
 import { recommendDayPlan, recommendWeekPlan } from './engine/recommender.ts'
 import { mergeCatalog } from './engine/library.ts'
 import { preferenceFor, sortByMemberPreference } from './engine/preferences.ts'
@@ -91,7 +91,6 @@ function WorkoutBuddy() {
   const {
     team,
     replaceTeam,
-    updateSettings,
     updateMember,
     addMember,
     removeMember,
@@ -107,7 +106,6 @@ function WorkoutBuddy() {
     replaceLogs,
     notice,
     setNotice,
-    resetDemo,
   } = useAppState()
   const [tab, setTab] = useState<Tab>('team')
   const [date, setDate] = useState(todayISO())
@@ -189,6 +187,7 @@ function WorkoutBuddy() {
       : team.settings,
     [selectedGroup, team.settings],
   )
+  const weekStartDate = weekStartMonday(date)
   const assignmentPlans = useMemo(
     () => Object.fromEntries(
       groupAssignments
@@ -207,7 +206,7 @@ function WorkoutBuddy() {
     () => recommendWeekPlan({
       catalog,
       settings: plannerSettings,
-      anchorDate: date,
+      anchorDate: weekStartDate,
       members: visibleMembers,
       preferencesByMember: plannerPreferences,
       recentCheckIns: logs,
@@ -221,6 +220,7 @@ function WorkoutBuddy() {
       assignmentPlans,
       catalog,
       date,
+      weekStartDate,
       dayOverrides,
       logs,
       pinnedPlans,
@@ -283,7 +283,7 @@ function WorkoutBuddy() {
   )
 
   const weekSummary = [
-    `Team Workout Buddy — week starting ${formatLongDate(date)}`,
+    `Team Workout Buddy — week starting ${formatLongDate(weekStartDate)}`,
     `${selectedGroup ? `${selectedGroup.name} · ` : ''}${plannerSettings.daysPerWeek} training days · ${plannerSettings.durationMinutes} min sessions · ${FOCUS_LABEL[plannerSettings.focus]}`,
     '',
     ...weekDays.map((day) => {
@@ -721,15 +721,29 @@ function WorkoutBuddy() {
   }
 
   const togglePinDay = () => {
-    setPinnedPlans((current) => {
-      if (current[date]) {
+    if (pinnedPlans[date]) {
+      setPinnedPlans((current) => {
         const next = { ...current }
         delete next[date]
         return next
-      }
+      })
+      setDayOverrides((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      setRecommendationRuns((current) => {
+        const next = { ...current }
+        delete next[date]
+        return next
+      })
+      showSuccess('Day unlocked. Its saved variation was cleared so it can be recommended again.')
+      return
+    }
+    setPinnedPlans((current) => {
       return { ...current, [date]: plan }
     })
-    showSuccess(pinnedPlans[date] ? 'Day unlocked.' : 'Day pinned and saved on this device.')
+    showSuccess('Day pinned and saved on this device.')
   }
 
   return (
@@ -746,7 +760,7 @@ function WorkoutBuddy() {
       <nav className="tab-bar" aria-label="Main navigation">
         {([
           ['team', 'Team Setup'],
-          ['plan', "Today's Plan"],
+          ['plan', 'Workout Planner'],
           ['library', 'Library'],
           ['recap', 'Check-In & Recap'],
         ] as const).map(([id, label]) => (
@@ -828,47 +842,6 @@ function WorkoutBuddy() {
               />
             )}
 
-            <div className="panel settings-panel">
-              <div className="section-heading compact">
-                <div>
-                  <p className="eyebrow">THE RHYTHM</p>
-                  <h3>Team settings</h3>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="field">
-                  <span>Days per week</span>
-                  <select value={team.settings.daysPerWeek} onChange={(event) => updateSettings({ daysPerWeek: Number(event.target.value) })}>
-                    {[2, 3, 4, 5, 6].map((days) => <option value={days} key={days}>{days} days</option>)}
-                  </select>
-                </label>
-                <label className="field">
-                  <span>Session length</span>
-                  <select
-                    value={team.settings.durationMinutes}
-                    onChange={(event) => updateSettings({ durationMinutes: Number(event.target.value) as (typeof DURATIONS)[number] })}
-                  >
-                    {DURATIONS.map((minutes) => <option value={minutes} key={minutes}>{minutes} minutes</option>)}
-                  </select>
-                </label>
-                <label className="field full-width">
-                  <span>Workout focus</span>
-                  <select value={team.settings.focus} onChange={(event) => updateSettings({ focus: event.target.value as (typeof FOCUS_OPTIONS)[number] })}>
-                    {FOCUS_OPTIONS.map((focus) => <option value={focus} key={focus}>{FOCUS_LABEL[focus]}</option>)}
-                  </select>
-                </label>
-              </div>
-              <RecommendationRuleEditor
-                weekdayFocus={team.settings.weekdayFocus ?? {}}
-                excludedExerciseIds={team.settings.excludedExerciseIds ?? []}
-                catalog={catalog}
-                onWeekdayFocusChange={(weekday, rule) => updateSettings({
-                  weekdayFocus: updateWeekdayFocus(team.settings.weekdayFocus, weekday, rule),
-                })}
-                onExcludedExerciseIdsChange={(ids) => updateSettings({ excludedExerciseIds: ids })}
-              />
-            </div>
-
             <div className="panel">
               <p className="eyebrow">TAKE YOUR TEAM WITH YOU</p>
               <h3>Invite or back up</h3>
@@ -881,7 +854,6 @@ function WorkoutBuddy() {
                   <input type="file" accept="application/json,.json" onChange={(event) => void importTeam(event)} />
                 </label>
               </div>
-              <button className="text-button reset-button" type="button" onClick={resetDemo}>Reset to Demo Team</button>
             </div>
           </section>
         )}
@@ -983,7 +955,7 @@ function WorkoutBuddy() {
             <div className="section-heading plan-heading">
               <div>
                 <p className="eyebrow">{plannerSettings.durationMinutes} MIN · {FOCUS_LABEL[plannerSettings.focus].toUpperCase()}</p>
-                <h2 id="plan-title">Today's plan</h2>
+                <h2 id="plan-title">Workout planner</h2>
                 <p className="muted">{plan.emphasis}</p>
               </div>
               <div className="date-controls">
@@ -1115,6 +1087,13 @@ function WorkoutBuddy() {
                   Regenerate / Override Day
                 </button>
               </div>
+              <p className="muted action-help">
+                {groupAssignment
+                  ? 'This day uses the group’s shared assignment; pinning and regenerating are disabled.'
+                  : pinnedPlans[date]
+                    ? 'This day is pinned. Unlocking clears its saved variation so it can be recommended again.'
+                    : 'Pin / Lock keeps this exact plan when you recommend the week again. Regenerate saves and pins the next plan variation for this date.'}
+              </p>
               {(variationCounts[date] ?? 0) > 0 && (
                 <span className="override-caption">Local variation {variationCounts[date]} · saved on this device</span>
               )}
@@ -1290,7 +1269,9 @@ function WorkoutBuddy() {
             <div className="panel recap-panel">
               <p className="eyebrow">SHARE THE WIN</p>
               <h3>Group chat recap</h3>
-              <p className="muted">Share today's plan and each teammate's check-in.</p>
+              <p className="muted">
+                Copies today’s workout and every teammate’s completion, RPE, soreness, and check-in note to your clipboard. Paste it into a group chat; no message is sent automatically.
+              </p>
               <button className="button primary wide-button" type="button" disabled={team.roster.length === 0} onClick={() => void copyText(recapText, 'Group chat recap copied.')}>Copy Group Chat Recap</button>
             </div>
 
