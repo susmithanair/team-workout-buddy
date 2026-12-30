@@ -207,44 +207,21 @@
     },
     "swapIds": ["db-curl", "backpack-row", "door-row"]
   },
-      {
+  {
     "id": "db-row",
-    "youtubeUrl": "https://youtu.be/gfUg6qWohTk",
+    "youtubeUrl": "https://www.youtube.com/watch?v=ZRSGpBUVcNw",
     "name": "Dumbbell Row",
     "pattern": "pull",
-    "muscles": [
-      "back",
-      "biceps"
-    ],
+    "muscles": ["back", "biceps"],
     "equipment": "dumbbells",
-    "jointFlags": [
-      "elbow",
-      "low_back"
-    ],
+    "jointFlags": ["elbow", "low_back"],
     "cue": "One hand braced, row the dumbbell toward the pocket, then lower with control.",
     "cuesByLevel": {
       "beginner": "Light weight and a flat back. Stop if the low back takes over.",
       "intermediate": "Pause at the hip and keep the chest square.",
       "scaled": "Heavier load only while the torso stays still."
     },
-    "swapIds": [
-      "lat-pulldown",
-      "door-row",
-      "backpack-row",
-      "db-rear-delt"
-    ],
-    "youtube_links": [
-      {
-        "title": "Current primary video",
-        "url": "https://www.youtube.com/watch?v=gfUg6qWohTk",
-        "type": "top_pick"
-      },
-      {
-        "title": "How To Do Single Arm Dumbbell Rows",
-        "url": "https://www.youtube.com/watch?v=ZRSGpBUVcNw",
-        "type": "alternative"
-      }
-    ]
+    "swapIds": ["lat-pulldown", "door-row", "backpack-row", "db-rear-delt"]
   },
   {
     "id": "db-curl",
