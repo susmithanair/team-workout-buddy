@@ -66,6 +66,13 @@ describe('YouTube suggestion workflow', () => {
     expect(() => parseSuggestionIssueBody(body)).toThrow(/Confirm/u)
   })
 
+  it('accepts the legacy None link-type value as unspecified', () => {
+    const body = buildSuggestionIssueBody(suggestion())
+      .replace('- [ ]', '- [x]')
+      .replace('alternative', 'None')
+    expect(parseSuggestionIssueBody(body).type).toBeUndefined()
+  })
+
   it('creates an issue URL using the dedicated template and label', () => {
     const url = new URL(buildSuggestionIssueUrl('https://github.com/owner/repo', suggestion()))
     expect(url.pathname).toBe('/owner/repo/issues/new')

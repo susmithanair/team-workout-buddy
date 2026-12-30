@@ -54,6 +54,18 @@ function postOrUpdateIssueComment(body) {
   githubApi(endpoint, ['--method', method, '-f', `body=${issueCommentMarker}\n${body}`])
 }
 
+function closeIssueAfterPullRequest(pullRequestUrl) {
+  postOrUpdateIssueComment(`Created or updated [a pull request](${pullRequestUrl}); this suggestion issue is now closed.`)
+  githubApi(`repos/${repo}/issues/${issueNumber}`, [
+    '--method',
+    'PATCH',
+    '-f',
+    'state=closed',
+    '-f',
+    'state_reason=completed',
+  ])
+}
+
 function getIssueBody() {
   const eventPath = process.env.GITHUB_EVENT_PATH
   if (eventPath) {
@@ -131,9 +143,11 @@ async function main() {
 
   if (!run('git', ['status', '--porcelain', '--', catalogPath])) {
     const existingPullRequest = findOpenPullRequest(branch)
-    postOrUpdateIssueComment(existingPullRequest
-      ? `This suggestion is already included in [pull request #${existingPullRequest.number}](${existingPullRequest.url}).`
-      : 'This video link is already present in the catalog; no pull request was needed.')
+    if (existingPullRequest) {
+      closeIssueAfterPullRequest(existingPullRequest.url)
+    } else {
+      postOrUpdateIssueComment('This video link is already present in the catalog; no pull request was needed.')
+    }
     return
   }
 
@@ -145,6 +159,8 @@ async function main() {
 
   const pullRequestBody = [
     `Automated video suggestion from [issue #${issueNumber}](https://github.com/${repo}/issues/${issueNumber}).`,
+    '',
+    `Closes #${issueNumber}.`,
     '',
     `- Exercise: ${suggestion.exerciseName} (\`${suggestion.exerciseId}\`)`,
     `- Suggested link: ${suggestion.suggestedUrl}`,
@@ -180,7 +196,7 @@ async function main() {
     ])
   }
 
-  postOrUpdateIssueComment(`Validated the video suggestion and opened or updated [a pull request](${pullRequestUrl}).`)
+  closeIssueAfterPullRequest(pullRequestUrl)
 }
 
 main().catch((error) => {
