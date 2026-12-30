@@ -76,7 +76,7 @@ describe('YouTube suggestion workflow', () => {
   it('creates an issue URL with all suggestion details prefilled', () => {
     const url = new URL(buildSuggestionIssueUrl('https://github.com/owner/repo', suggestion()))
     expect(url.pathname).toBe('/owner/repo/issues/new')
-    expect(url.searchParams.has('template')).toBe(false)
+    expect(url.searchParams.get('template')).toBe('youtube-link-suggestion.md')
     expect(url.searchParams.get('title')).toBe('[Video Suggestion] Cable Crunches')
     expect(url.searchParams.get('labels')).toBe('video-suggestion')
     expect(url.searchParams.get('body')).toBe([

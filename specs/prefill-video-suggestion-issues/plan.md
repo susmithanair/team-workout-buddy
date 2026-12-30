@@ -15,21 +15,21 @@ The app is a Vite/React/TypeScript client. `YoutubeSuggestionModal` in `src/App.
 
 ## Design and data flow
 
-The app already provides the exercise ID and name, current primary URL, suggested URL, link type, and notes to the URL builder. Open GitHub's generic new-issue page with the generated title, label, and Markdown body instead of selecting the YAML issue form, so the body query parameter remains the source of the prefilled details. Keep the confirmation checkbox unchecked; no credentials or additional data storage are introduced.
+The app already provides the exercise ID and name, current primary URL, suggested URL, link type, and notes to the URL builder. GitHub's YAML issue forms do not populate their individual fields from the `body` query parameter. Replace the YAML form with a Markdown issue template and explicitly select it in the generated issue URL, so GitHub opens a Markdown-body editor populated with the generated details. Keep the confirmation checkbox unchecked and preserve the headings consumed by the existing issue automation; no credentials or additional data storage are introduced.
 
 ## Implementation slices
 
-1. Update the issue URL builder to use the prefilled Markdown body directly.
-2. Add focused tests for all prefilled details and the explicit confirmation state; update the app guidance if needed.
+1. Replace the YAML form with a Markdown issue template and select that template when building the issue URL.
+2. Add focused tests for the selected template, all prefilled details, and the explicit confirmation state.
 
 ## Technical acceptance criteria
 
-- **TAC-01 — Preserve generated issue body:** The generated URL does not select the YAML issue form and retains the app-generated issue title, label, and body parameters.
+- **TAC-01 — Select a body-prefill-compatible template:** The generated URL explicitly selects the Markdown issue template and retains the app-generated issue title, label, and body parameters.
 - **TAC-02 — Cover prefill contents:** Unit tests assert all suggestion fields are carried into the generated issue body and that confirmation is unchecked.
 
 ## Risks and decisions
 
-- The generated body must retain the headings parsed by the existing GitHub Actions workflow.
+- The Markdown template and generated body must retain the headings parsed by the existing GitHub Actions workflow.
 - The user still reviews and submits the issue; the automation remains responsible for validation and PR creation.
 
 ## Rollout and recovery

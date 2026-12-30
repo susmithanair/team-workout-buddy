@@ -17,6 +17,8 @@ When a user suggests an exercise video from the app, the GitHub issue should arr
 
 The video suggestion UI knows the selected exercise ID and name, its current primary video, and the proposed video details. Re-entering these values in GitHub can introduce mismatches that prevent the automation from creating a pull request.
 
+The current GitHub issue form is a YAML issue form. GitHub does not map the URL's `body` query parameter into its separate form fields, so the generated suggestion details are missing when the issue opens.
+
 ## Goals and non-goals
 
 ### Goals
