@@ -62,7 +62,19 @@ export default defineConfig(({ mode }) => {
     ],
     test: {
       environment: 'node',
-      include: ['src/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}', 'scripts/**/*.mjs'],
+        exclude: ['**/*.test.*', '**/*.d.ts'],
+        reporter: ['text', 'lcov'],
+        thresholds: {
+          statements: 44.9,
+          branches: 44.4,
+          functions: 39,
+          lines: 46.3,
+        },
+      },
     },
   }
 })
