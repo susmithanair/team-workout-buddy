@@ -1216,7 +1216,22 @@
   border: 1px solid #e0e4db;
   border-radius: 10px;
   background: #f0f2ec;
-  text-decoration: none;
+}
+
+.youtube-preview summary {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  list-style: none;
+}
+
+.youtube-preview summary::-webkit-details-marker {
+  display: none;
+}
+
+.youtube-preview summary:focus-visible {
+  outline: 3px solid #3c7a58;
+  outline-offset: -3px;
 }
 
 .youtube-preview img {
@@ -1224,6 +1239,41 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
+}
+
+.youtube-preview-play-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 42px;
+  height: 30px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 9px;
+  background: #b94137;
+  color: white;
+  font-size: 14px;
+}
+
+.youtube-player-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #000;
+}
+
+.youtube-external-link {
+  display: block;
+  padding: 8px 10px;
+  color: #365d43;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.youtube-external-link:hover {
+  text-decoration: underline;
 }
 
 .youtube-preview-fallback {
