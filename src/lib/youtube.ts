@@ -11,6 +11,12 @@ export function youtubeVideoId(value: string): string | null {
   return id || null
 }
 
+export function youtubeEmbedUrl(value: string): string | null {
+  const videoId = youtubeVideoId(value)
+  if (!videoId) return null
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?playsinline=1`
+}
+
 export function primaryYoutubeUrl(exercise: Pick<Exercise, 'youtubeUrl' | 'youtube_links'>): string | undefined {
   return exercise.youtubeUrl
     ?? exercise.youtube_links?.find((link) => link.type === 'top_pick')?.url

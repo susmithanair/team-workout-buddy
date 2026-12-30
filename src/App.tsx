@@ -7,6 +7,7 @@ import {
   type RepositorySnapshot,
 } from './data/repository.ts'
 import { isDemoTeam } from './data/demo.ts'
+import { InlineYoutubePreview } from './components/InlineYoutubePreview.tsx'
 import { exercises, exerciseById } from './engine/catalog.ts'
 import { addDays, allSlots, weekdayFocusForDate, weekdayForDate, weekStartMonday } from './engine/planner.ts'
 import { recommendDayPlan, recommendWeekPlan } from './engine/recommender.ts'
@@ -47,7 +48,7 @@ import {
   saveRecommendationRuns,
   saveYoutubeLinks,
 } from './lib/storage.ts'
-import { primaryYoutubeUrl, youtubeVideoId } from './lib/youtube.ts'
+import { primaryYoutubeUrl } from './lib/youtube.ts'
 import {
   DURATIONS,
   EQUIPMENT_LEVELS,
@@ -2415,7 +2416,7 @@ function PlanSection({
                 onSet={(value) => onPreferenceChange(videoExercise.id, value)}
               />
             )}
-            {youtubeUrl && <YoutubePreview url={youtubeUrl} exerciseName={videoExercise.name} />}
+            {youtubeUrl && <InlineYoutubePreview url={youtubeUrl} exerciseName={videoExercise.name} />}
             {resolution.status === 'blocked' || !chosen || !prescription ? (
               <div className="blocked-warning" role="alert">
                 <strong>Skip this movement</strong>
@@ -2515,7 +2516,7 @@ function LibraryExerciseCard({
       </div>
       <p className="library-metadata">{exercise.muscles.join(', ')}{exercise.jointFlags.length ? ` · Joints: ${exercise.jointFlags.join(', ')}` : ''}</p>
       <p className="exercise-cue">{exercise.cue}</p>
-      {youtubeUrl && <YoutubePreview url={youtubeUrl} exerciseName={exercise.name} />}
+      {youtubeUrl && <InlineYoutubePreview url={youtubeUrl} exerciseName={exercise.name} />}
       {youtubeUrl && <a className="text-button library-watch" href={youtubeUrl} target="_blank" rel="noopener noreferrer">Watch video ↗</a>}
       {exerciseVideoLinks.length > 1 && (
         <details className="library-video-links">
@@ -2948,29 +2949,6 @@ function YoutubeSuggestionModal({
         </form>
       </section>
     </div>
-  )
-}
-
-function YoutubePreview({ url, exerciseName }: { url: string; exerciseName: string }) {
-  const [thumbnailFailed, setThumbnailFailed] = useState(false)
-  const videoId = youtubeVideoId(url)
-
-  return (
-    <a className="youtube-preview" href={url} target="_blank" rel="noopener noreferrer">
-      {videoId && !thumbnailFailed ? (
-        <img
-          src={`https://img.youtube.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`}
-          alt={`${exerciseName} video thumbnail`}
-          loading="lazy"
-          onError={() => setThumbnailFailed(true)}
-        />
-      ) : (
-        <span className="youtube-preview-fallback">
-          <span className="play-mark" aria-hidden="true">▶</span>
-          <span><strong>Video preview</strong><small>{videoId ?? 'Link available when online'} · thumbnail may be offline</small></span>
-        </span>
-      )}
-    </a>
   )
 }
 
