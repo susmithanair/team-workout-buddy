@@ -127,7 +127,7 @@ export function parseSuggestionIssueBody(body) {
   }
 
   let type
-  if (typeRaw && !['not specified', '_no response_'].includes(typeRaw.toLowerCase())) {
+  if (typeRaw && !['not specified', 'none', '_no response_'].includes(typeRaw.toLowerCase())) {
     if (typeRaw !== 'top_pick' && typeRaw !== 'alternative') {
       throw new Error('Link Type must be top_pick or alternative.')
     }
