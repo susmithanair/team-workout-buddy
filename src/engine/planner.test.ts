@@ -515,8 +515,35 @@ describe('YouTube links and backups', () => {
     expect(youtubeUrlSchema.safeParse('http://youtu.be/abc123').success).toBe(false)
   })
 
-  it('provides a valid YouTube tutorial for every built-in exercise', () => {
-    expect(exercises.every((exercise) => youtubeUrlSchema.safeParse(exercise.youtubeUrl).success)).toBe(true)
+  it('keeps every catalog YouTube URL valid when a link is available', () => {
+    const links = exercises.flatMap((exercise) => [
+      ...(exercise.youtubeUrl ? [exercise.youtubeUrl] : []),
+      ...(exercise.youtube_links?.map((link) => link.url) ?? []),
+    ])
+    expect(links.length).toBeGreaterThan(0)
+    expect(links.every((url) => youtubeUrlSchema.safeParse(url).success)).toBe(true)
+  })
+
+  it('uses exercise-matched videos and shares the base demo across exact movement variants', () => {
+    const byId = new Map(exercises.map((exercise) => [exercise.id, exercise]))
+    expect(byId.get('cable-pull-through')?.youtubeUrl).toBe(
+      'https://www.youtube.com/watch?v=DbSF7ipBh5Y',
+    )
+    expect(byId.get('db-chest-supported-row-pause')?.youtubeUrl).toBe(
+      'https://www.youtube.com/watch?v=nl2MnK1i504',
+    )
+    expect(byId.get('ski-erg-intervals-pause')?.youtubeUrl).toBe(
+      'https://www.youtube.com/watch?v=B0lIgT5PHc8',
+    )
+    expect(byId.get('cable-pull-through')?.youtube_links?.[0]).toMatchObject({
+      title: 'How to PROPERLY Perform a Glute Pull Through | Fix Your Cable Pull Through Form NOW!',
+      views: 993_958,
+      type: 'top_pick',
+    })
+    expect(byId.get('tempo-push-up')?.youtubeUrl).toBe('https://youtu.be/WDIpL0pjun0')
+    expect(byId.get('tempo-squat')?.youtubeUrl).toBe('https://youtu.be/8uoaYwS6iFM')
+    expect(byId.get('cable-crunches')?.youtubeUrl).toBe('https://www.youtube.com/watch?v=ToJeyhydUxU')
+    expect(byId.get('hanging-leg-raises')?.youtubeUrl).toBe('https://www.youtube.com/watch?v=Pr1ieGZ5atk')
   })
 
   it('includes the new core exercises from the exercise update', () => {
