@@ -2896,7 +2896,7 @@ function YoutubeSuggestionModal({
         <form className="youtube-form" onSubmit={(event) => event.preventDefault()}>
           <p className="muted">
             {canSubmitToGitHub
-              ? 'Suggestions go to a GitHub issue for review. Previewing a link only changes this browser.'
+              ? 'Exercise details and your suggestion are prefilled in a GitHub issue for review. You will still confirm the video is accurate.'
               : 'This custom exercise is stored locally. You can preview a video here, but it cannot be submitted to the shared catalog.'}
           </p>
           <label className="field">

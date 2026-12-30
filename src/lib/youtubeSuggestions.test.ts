@@ -73,13 +73,46 @@ describe('YouTube suggestion workflow', () => {
     expect(parseSuggestionIssueBody(body).type).toBeUndefined()
   })
 
-  it('creates an issue URL using the dedicated template and label', () => {
+  it('creates an issue URL with all suggestion details prefilled', () => {
     const url = new URL(buildSuggestionIssueUrl('https://github.com/owner/repo', suggestion()))
     expect(url.pathname).toBe('/owner/repo/issues/new')
-    expect(url.searchParams.get('template')).toBe('youtube-link-suggestion.yml')
+    expect(url.searchParams.has('template')).toBe(false)
+    expect(url.searchParams.get('title')).toBe('[Video Suggestion] Cable Crunches')
     expect(url.searchParams.get('labels')).toBe('video-suggestion')
-    expect(url.searchParams.get('body')).toContain('cable-crunches')
-    expect(url.searchParams.get('body')).toContain(suggestedUrl)
+    expect(url.searchParams.get('body')).toBe([
+      '### Exercise ID',
+      '`cable-crunches`',
+      '',
+      '### Exercise Name',
+      'Cable Crunches',
+      '',
+      '### Current Primary YouTube URL',
+      'https://www.youtube.com/watch?v=OldVideo12_',
+      '',
+      '### Suggested YouTube URL',
+      suggestedUrl,
+      '',
+      '### Link Type',
+      'alternative',
+      '',
+      '### Notes',
+      'Clear form instructions.',
+      '',
+      '### Confirmation',
+      '- [ ] I confirm the video is public and accurately demonstrates this exercise.',
+    ].join('\n'))
+  })
+
+  it('prefills sensible values when optional suggestion details are absent', () => {
+    const url = new URL(buildSuggestionIssueUrl(
+      'https://github.com/owner/repo',
+      suggestion({ currentPrimaryUrl: null, type: undefined, notes: undefined }),
+    ))
+    const body = url.searchParams.get('body')
+
+    expect(body).toContain('### Current Primary YouTube URL\nNot provided')
+    expect(body).toContain('### Link Type\nNot specified')
+    expect(body).toContain('### Notes\nNot provided')
   })
 
   it('adds an alternative without replacing the current primary or mutating the catalog', () => {

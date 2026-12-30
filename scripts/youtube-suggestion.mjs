@@ -1,6 +1,5 @@
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/u
 const EXERCISE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
-const ISSUE_TEMPLATE = 'youtube-link-suggestion.yml'
 const CONFIRMATION =
   'I confirm the video is public and accurately demonstrates this exercise.'
 
@@ -83,7 +82,6 @@ export function buildSuggestionIssueUrl(repositoryUrl, suggestion) {
   }
 
   const issueUrl = new URL(`${repository.href.replace(/\/$/u, '')}/issues/new`)
-  issueUrl.searchParams.set('template', ISSUE_TEMPLATE)
   issueUrl.searchParams.set('labels', 'video-suggestion')
   issueUrl.searchParams.set('title', `[Video Suggestion] ${suggestion.exerciseName.trim()}`)
   issueUrl.searchParams.set('body', buildSuggestionIssueBody(suggestion))
