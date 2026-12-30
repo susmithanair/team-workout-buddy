@@ -82,6 +82,7 @@ export function buildSuggestionIssueUrl(repositoryUrl, suggestion) {
   }
 
   const issueUrl = new URL(`${repository.href.replace(/\/$/u, '')}/issues/new`)
+  issueUrl.searchParams.set('template', 'youtube-link-suggestion.md')
   issueUrl.searchParams.set('labels', 'video-suggestion')
   issueUrl.searchParams.set('title', `[Video Suggestion] ${suggestion.exerciseName.trim()}`)
   issueUrl.searchParams.set('body', buildSuggestionIssueBody(suggestion))
