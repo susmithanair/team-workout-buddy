@@ -9,7 +9,18 @@ import {
 import { isDemoTeam } from './data/demo.ts'
 import { InlineYoutubePreview } from './components/InlineYoutubePreview.tsx'
 import { exercises, exerciseById } from './engine/catalog.ts'
-import { addDays, allSlots, weekdayFocusForDate, weekdayForDate, weekStartMonday } from './engine/planner.ts'
+import {
+  addDays,
+  allSlots,
+  canApplyMuscleFocus,
+  canChangeDayMuscleFocus,
+  exercisesForMuscles,
+  focusPlanOnMuscles,
+  primaryMuscles,
+  weekdayFocusForDate,
+  weekdayForDate,
+  weekStartMonday,
+} from './engine/planner.ts'
 import { recommendDayPlan, recommendWeekPlan } from './engine/recommender.ts'
 import { mergeCatalog } from './engine/library.ts'
 import { preferenceFor, sortByMemberPreference } from './engine/preferences.ts'
@@ -134,6 +145,7 @@ function WorkoutBuddy() {
   const [assignGroupId, setAssignGroupId] = useState<string | null>(null)
   const [manualWorkoutOpen, setManualWorkoutOpen] = useState(false)
   const [swapSlot, setSwapSlot] = useState<PlannedSlot | null>(null)
+  const [muscleFocusOpen, setMuscleFocusOpen] = useState(false)
   const [youtubeExercise, setYoutubeExercise] = useState<Exercise | null>(null)
   const [videoSuggestionExercise, setVideoSuggestionExercise] = useState<Exercise | null>(null)
   const [exerciseDraft, setExerciseDraft] = useState<CustomExercise | null>(null)
@@ -298,6 +310,16 @@ function WorkoutBuddy() {
     ],
     [plan],
   )
+  const muscleFocusCatalog = useMemo(
+    () => catalog.filter((exercise) =>
+      !(plannerSettings.excludedExerciseIds ?? []).includes(exercise.id)
+      && visibleMembers.every((member) =>
+        isSafe(exercise, memberForEquipmentLimit(member, equipmentLimitForDate)),
+      ),
+    ),
+    [catalog, equipmentLimitForDate, plannerSettings.excludedExerciseIds, visibleMembers],
+  )
+  const canFocusDay = canChangeDayMuscleFocus(plan, Boolean(selectedGroup), Boolean(groupAssignment))
   const activeLog = activeMember
     ? logs.find((log) => log.date === date && log.memberId === activeMember.id)
     : undefined
@@ -782,6 +804,7 @@ function WorkoutBuddy() {
   })
 
   const changeDate = (offset: number) => {
+    setMuscleFocusOpen(false)
     setDate(addDays(date, offset))
   }
 
@@ -861,10 +884,19 @@ function WorkoutBuddy() {
       showSuccess('Day unlocked. Its saved variation was cleared so it can be recommended again.')
       return
     }
+
     setPinnedPlans((current) => {
       return { ...current, [date]: plan }
     })
     showSuccess('Day pinned and saved on this device.')
+  }
+
+  const saveMuscleFocus = (muscles: string[]) => {
+    if (!canChangeDayMuscleFocus(plan, Boolean(selectedGroup), Boolean(groupAssignment))) return
+    const focusedPlan = focusPlanOnMuscles(plan, muscles, catalog, muscleFocusCatalog)
+    setPinnedPlans((current) => ({ ...current, [date]: focusedPlan }))
+    setMuscleFocusOpen(false)
+    showSuccess(`Day updated to focus on ${muscles.join(', ')} and saved on this device.`)
   }
 
   const toggleDayRecommendation = () => {
@@ -1342,6 +1374,11 @@ function WorkoutBuddy() {
                 >
                   Regenerate / Override Day
                 </button>
+                {canFocusDay && (
+                  <button className="button secondary" type="button" onClick={() => setMuscleFocusOpen(true)}>
+                    Change muscle focus
+                  </button>
+                )}
               </div>
               <p className="muted action-help">
                 {groupAssignment
@@ -1493,6 +1530,15 @@ function WorkoutBuddy() {
                 initialPlan={savedManualPlan}
                 onClose={() => setManualWorkoutOpen(false)}
                 onSave={saveManualWorkout}
+              />
+            )}
+            {muscleFocusOpen && canFocusDay && (
+              <MuscleFocusModal
+                key={date}
+                initialMuscles={plan.focusMuscles ?? primaryMuscles(plan, catalog)}
+                catalog={muscleFocusCatalog}
+                onClose={() => setMuscleFocusOpen(false)}
+                onApply={saveMuscleFocus}
               />
             )}
           </section>
@@ -2741,6 +2787,81 @@ function SwapModal({
           </div>
         )}
         <button className="button secondary wide-button" type="button" onClick={onClose}>Cancel</button>
+      </section>
+    </div>
+  )
+}
+
+function MuscleFocusModal({
+  initialMuscles,
+  catalog,
+  onClose,
+  onApply,
+}: {
+  initialMuscles: readonly string[]
+  catalog: readonly Exercise[]
+  onClose: () => void
+  onApply: (muscles: string[]) => void
+}) {
+  const availableMuscles = [...new Set(catalog.flatMap((exercise) => exercise.muscles))]
+    .sort((a, b) => a.localeCompare(b))
+  const [selectedMuscles, setSelectedMuscles] = useState<string[]>(
+    () => initialMuscles.filter((muscle) => availableMuscles.includes(muscle)),
+  )
+  const matchingExercises = exercisesForMuscles(catalog, selectedMuscles)
+
+  const toggleMuscle = (muscle: string) => {
+    setSelectedMuscles((current) => current.includes(muscle)
+      ? current.filter((selected) => selected !== muscle)
+      : [...current, muscle])
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="swap-modal muscle-focus-modal" role="dialog" aria-modal="true" aria-labelledby="muscle-focus-title">
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">CUSTOMIZE THIS DAY</p>
+            <h2 id="muscle-focus-title">Choose muscle focus</h2>
+          </div>
+          <button className="icon-button" type="button" aria-label="Close muscle focus" onClick={onClose}>×</button>
+        </div>
+        <fieldset className="muscle-focus-choices">
+          <legend>Select one or more muscle groups</legend>
+          {availableMuscles.map((muscle) => (
+            <label className="muscle-focus-choice" key={muscle}>
+              <input
+                type="checkbox"
+                checked={selectedMuscles.includes(muscle)}
+                onChange={() => toggleMuscle(muscle)}
+              />
+              {muscle}
+            </label>
+          ))}
+        </fieldset>
+        <div className="muscle-focus-exercises" aria-live="polite">
+          <h3>Available exercises</h3>
+          {matchingExercises.length > 0 ? (
+            <ul aria-label="Exercises for selected muscles">
+              {matchingExercises.map((exercise) => (
+                <li key={exercise.id}>{exercise.name} <span>{exercise.muscles.join(', ')}</span></li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Select a muscle group to see available exercises.</p>
+          )}
+        </div>
+        <div className="muscle-focus-actions">
+          <button
+            className="button primary wide-button"
+            type="button"
+            disabled={!canApplyMuscleFocus(selectedMuscles, catalog)}
+            onClick={() => onApply(selectedMuscles)}
+          >
+            Apply muscle focus
+          </button>
+          <button className="button secondary wide-button" type="button" onClick={onClose}>Cancel</button>
+        </div>
       </section>
     </div>
   )

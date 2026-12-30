@@ -124,6 +124,7 @@ export interface MainBlock {
 export interface SessionPlan {
   date: string
   emphasis: string
+  focusMuscles?: string[]
   warmup: PlannedSlot[]
   mainBlocks: MainBlock[]
   finisher: PlannedSlot[]
@@ -252,6 +253,7 @@ const plannedSlotSchema = z.object({
 export const sessionPlanSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
   emphasis: z.string(),
+  focusMuscles: z.array(z.string().min(1)).optional(),
   warmup: z.array(plannedSlotSchema),
   mainBlocks: z.array(z.object({
     id: z.string().min(1),
