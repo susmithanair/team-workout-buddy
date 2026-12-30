@@ -27,6 +27,7 @@ export function InlineYoutubePreview({ url, exerciseName }: { url: string; exerc
         {videoId && !thumbnailFailed && (
           <span className="youtube-preview-play-mark" aria-hidden="true">▶</span>
         )}
+        <span className="youtube-preview-close">Close video</span>
       </summary>
       <iframe
         className="youtube-player-frame"

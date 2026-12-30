@@ -32,12 +32,13 @@ Workout video previews currently open YouTube in a new tab or app. This is incon
 
 ## User experience
 
-In a workout card, the user taps the video preview to expand an inline YouTube player. The user can play the video using the player's controls without leaving the app. The workout remains visible, and the existing external YouTube link remains available. The video preview can be collapsed again.
+In a workout card, the user taps the video preview to expand an inline YouTube player. The preview image is replaced by a close-video control while the player is open, so it does not remain visible behind the player. The user can play the video using the player's controls without leaving the app. The workout remains visible, and the existing external YouTube link remains available. The video preview can be collapsed again.
 
 ## Business acceptance criteria
 
 - **AC-01 — Inline workout playback:** Given an exercise with a supported YouTube link, when the user opens its preview in a workout card, then an inline player is shown in that card and can play without navigating away from the app.
 - **AC-02 — External fallback:** Given an inline preview, when the user prefers YouTube's site or the embed cannot play, then the existing external video link remains available.
+- **AC-03 — Hide preview while playing inline:** Given an exercise video preview, when the user opens it, then the placeholder is hidden while the inline player is shown and a close-video control remains available.
 
 ## Constraints and assumptions
 
