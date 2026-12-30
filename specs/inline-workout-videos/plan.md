@@ -15,7 +15,7 @@ The app is a Vite/React PWA. Workout cards and their existing YouTube previews a
 
 ## Design and data flow
 
-Reuse the validated YouTube URL and video ID to construct a privacy-enhanced `youtube-nocookie.com` embed URL. Render the preview as a native `<details>` disclosure: its `<summary>` is the video thumbnail/play affordance and the embedded player appears inside the same card when expanded. Set `playsinline=1` for iOS PWA playback and keep a link to YouTube available. Do not persist new state or load video content until the preview is near the viewport, using native lazy loading.
+Reuse the validated YouTube URL and video ID to construct a privacy-enhanced `youtube-nocookie.com` embed URL. Render the preview as a native `<details>` disclosure: its `<summary>` is the video thumbnail/play affordance, replaced by a close-video label while expanded, and the embedded player appears inside the same card. Set `playsinline=1` for iOS PWA playback and keep a link to YouTube available. Do not persist new state or load video content until the preview is near the viewport, using native lazy loading.
 
 ## Implementation slices
 
@@ -27,6 +27,7 @@ Reuse the validated YouTube URL and video ID to construct a privacy-enhanced `yo
 
 - **TAC-01 — Safe embed URL:** Only URLs accepted by the existing YouTube URL validator produce a YouTube privacy-enhanced embed URL.
 - **TAC-02 — Accessible inline player:** The preview uses keyboard-operable native disclosure semantics, a descriptive iframe title, inline playback configuration, lazy loading, and an external fallback.
+- **TAC-03 — Replace preview while open:** When the native disclosure is open, CSS hides the thumbnail/play affordance and displays a close-video label within the summary so the player can still be collapsed.
 
 ## Risks and decisions
 

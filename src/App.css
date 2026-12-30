@@ -1234,6 +1234,23 @@
   outline-offset: -3px;
 }
 
+.youtube-preview-close {
+  display: none;
+  padding: 8px 10px;
+  color: #365d43;
+  font-size: 11px;
+}
+
+.youtube-preview[open] > summary > img,
+.youtube-preview[open] .youtube-preview-play-mark,
+.youtube-preview[open] .youtube-preview-fallback {
+  display: none;
+}
+
+.youtube-preview[open] .youtube-preview-close {
+  display: block;
+}
+
 .youtube-preview img {
   display: block;
   width: 100%;
