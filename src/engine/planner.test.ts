@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { DEMO_TEAM, EMPTY_TEAM, isDemoTeam } from '../data/demo.ts'
 import { decodeTeamHash, encodeTeam } from '../lib/share.ts'
 import { exercises } from './catalog.ts'
-import { addDays, allSlots, compileSession, emphasisFor, primaryMuscles, weekStartMonday } from './planner.ts'
+import {
+  addDays,
+  allSlots,
+  canApplyMuscleFocus,
+  canChangeDayMuscleFocus,
+  compileSession,
+  emphasisFor,
+  exercisesForMuscles,
+  focusPlanOnMuscles,
+  primaryMuscles,
+  weekStartMonday,
+} from './planner.ts'
 import { buildGroupRecap } from './recap.ts'
 import { assignmentToPlan, manualWorkoutPlan, removeMemberFromBuddyGroups, trainingDaysForGroup } from './groups.ts'
 import { recommendDayPlan, recommendWeekPlan } from './recommender.ts'
@@ -392,6 +403,79 @@ describe('member scaling', () => {
 })
 
 describe('exercise library preferences', () => {
+  it('limits safe swaps to exercises with the same primary muscle', () => {
+    const programmed = exercises.find((exercise) => exercise.id === 'push-up')
+    const member = DEMO_TEAM.roster.find((candidate) => candidate.id === 'demo-jordan')
+    if (!programmed || !member) throw new Error('missing test exercise or member')
+
+    const options = listSafeSwaps(programmed, programmed.id, member, exercises, {}, true)
+
+    expect(options.length).toBeGreaterThan(0)
+    expect(options.every((option) => option.exercise.muscles[0] === programmed.muscles[0])).toBe(true)
+    expect(options.every((option) => isSafe(option.exercise, member))).toBe(true)
+
+    const excludedId = options[0]?.exercise.id
+    if (!excludedId) throw new Error('missing safe swap candidate')
+    expect(listSafeSwaps(programmed, programmed.id, member, exercises, {}, true, [excludedId])
+      .some((option) => option.exercise.id === excludedId)).toBe(false)
+  })
+
+  it('lists catalog exercises matching selected muscles', () => {
+    const matching = exercisesForMuscles(exercises, ['chest'])
+
+    expect(matching.length).toBeGreaterThan(0)
+    expect(matching.every((exercise) => exercise.muscles.includes('chest'))).toBe(true)
+  })
+
+  it('regenerates a day from chosen muscles without mutating its source plan', () => {
+    const member = DEMO_TEAM.roster[0]
+    const otherMuscleExercises = exercises.filter((exercise) => !exercise.muscles.includes('chest')).slice(0, 3)
+    if (!member) throw new Error('missing test member')
+    const safeCatalog = exercises.filter((exercise) => isSafe(exercise, member))
+    const excludedChestExercise = safeCatalog.find((exercise) => exercise.muscles.includes('chest'))
+    if (!excludedChestExercise) throw new Error('missing safe chest exercise')
+    const availableCatalog = safeCatalog.filter((exercise) => exercise.id !== excludedChestExercise.id)
+    const original = manualWorkoutPlan(
+      '2026-12-29',
+      'Original focus',
+      otherMuscleExercises.map((exercise) => exercise.id),
+      exercises,
+    )
+    const originalIds = allSlots(original).map((slot) => slot.exerciseId)
+
+    const focused = focusPlanOnMuscles(original, ['chest'], exercises, availableCatalog)
+    const focusedIds = allSlots(focused).map((slot) => slot.exerciseId)
+
+    expect(focused.focusMuscles).toEqual(['chest'])
+    expect(focused.emphasis).toBe('Muscle focus: chest')
+    expect(focusedIds).toHaveLength(originalIds.length)
+    expect(focusedIds.every((id) => exercises.find((exercise) => exercise.id === id)?.muscles.includes('chest'))).toBe(true)
+    expect(focusedIds.every((id) => availableCatalog.some((exercise) => exercise.id === id))).toBe(true)
+    expect(focusedIds).not.toContain(excludedChestExercise.id)
+    expect(focusedIds).not.toEqual(originalIds)
+    expect(allSlots(original).map((slot) => slot.exerciseId)).toEqual(originalIds)
+  })
+
+  it('rejects empty and unavailable focus selections and blocks group or empty days', () => {
+    const plan = manualWorkoutPlan(
+      '2026-12-29',
+      'Original focus',
+      exercises.slice(0, 2).map((exercise) => exercise.id),
+      exercises,
+    )
+    const emptyPlan = manualWorkoutPlan('2026-12-29', 'Empty', [], exercises)
+
+    expect(() => focusPlanOnMuscles(plan, [], exercises)).toThrow('Select at least one muscle group.')
+    expect(() => focusPlanOnMuscles(plan, ['missing muscle'], exercises)).toThrow('No available exercises')
+    expect(canApplyMuscleFocus([], exercises)).toBe(false)
+    expect(canApplyMuscleFocus(['missing muscle'], exercises)).toBe(false)
+    expect(canApplyMuscleFocus(['chest'], exercises)).toBe(true)
+    expect(canChangeDayMuscleFocus(plan, false, false)).toBe(true)
+    expect(canChangeDayMuscleFocus(plan, true, false)).toBe(false)
+    expect(canChangeDayMuscleFocus(plan, false, true)).toBe(false)
+    expect(canChangeDayMuscleFocus(emptyPlan, false, false)).toBe(false)
+  })
+
   it('merges custom create, edit, clone, and deletion without mutating the base catalog', () => {
     const baseExercise = exercises[0]
     if (!baseExercise) throw new Error('missing base exercise')
@@ -635,6 +719,21 @@ describe('buddy groups', () => {
     expect(plan.emphasis).toBe('Upper body')
     expect(allSlots(plan).map((slot) => slot.exerciseId)).toEqual(selected.map((exercise) => exercise.id))
     expect(pinnedPlanStoreSchema.safeParse({ [plan.date]: plan }).success).toBe(true)
+  })
+
+  it('accepts focused saved plans and legacy plans without muscle metadata', () => {
+    const plan = manualWorkoutPlan(
+      '2026-12-29',
+      'Muscle focus: chest',
+      exercises.filter((exercise) => exercise.muscles.includes('chest')).slice(0, 2).map((exercise) => exercise.id),
+      exercises,
+    )
+    const focusedPlan: SessionPlan = { ...plan, focusMuscles: ['chest'] }
+    const legacyPlan = { ...plan }
+    delete legacyPlan.focusMuscles
+
+    expect(pinnedPlanStoreSchema.safeParse({ [plan.date]: focusedPlan }).success).toBe(true)
+    expect(pinnedPlanStoreSchema.safeParse({ [plan.date]: legacyPlan }).success).toBe(true)
   })
 
   it('requires a complete selected schedule unless the group trains every day', () => {

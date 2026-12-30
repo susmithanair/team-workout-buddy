@@ -117,11 +117,10 @@ export function listSafeSwaps(
   includeAvoid = false,
   excludedExerciseIds: readonly string[] = [],
 ): SwapOption[] {
-  const related = new Set([programmed.id, ...programmed.swapIds])
   return catalog
     .filter((exercise) => exercise.id !== currentId && isSafe(exercise, member))
     .filter((exercise) => !excludedExerciseIds.includes(exercise.id))
-    .filter((exercise) => exercise.pattern === programmed.pattern || related.has(exercise.id))
+    .filter((exercise) => exercise.muscles[0] === programmed.muscles[0])
     .filter((exercise) => includeAvoid || preferences[exercise.id] !== 'avoid')
     .sort((a, b) => {
       const preferenceDelta =
@@ -135,11 +134,8 @@ export function listSafeSwaps(
     })
     .map((exercise) => ({
       exercise,
-        preference: preferences[exercise.id] ?? 'neutral',
-      note:
-        exercise.pattern === programmed.pattern
-          ? `Same ${programmed.pattern} pattern. ${exercise.cue}`
-          : `Related substitute. ${exercise.cue}`,
+      preference: preferences[exercise.id] ?? 'neutral',
+      note: `Same ${programmed.muscles[0]} muscle. ${exercise.cue}`,
     }))
 }
 

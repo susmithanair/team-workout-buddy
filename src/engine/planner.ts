@@ -159,6 +159,87 @@ export function primaryMuscles(plan: SessionPlan, catalog: readonly Exercise[]):
   return [...mainPrimaries(plan, catalog)]
 }
 
+export function exercisesForMuscles(
+  catalog: readonly Exercise[],
+  muscles: readonly string[],
+): Exercise[] {
+  const selected = new Set(muscles)
+  return selected.size === 0
+    ? []
+    : catalog.filter((exercise) => exercise.muscles.some((muscle) => selected.has(muscle)))
+}
+
+export function canChangeDayMuscleFocus(
+  plan: SessionPlan,
+  isGroupMode: boolean,
+  hasGroupAssignment: boolean,
+): boolean {
+  return !isGroupMode && !hasGroupAssignment && allSlots(plan).length > 0
+}
+
+export function canApplyMuscleFocus(
+  selectedMuscles: readonly string[],
+  catalog: readonly Exercise[],
+): boolean {
+  return selectedMuscles.length > 0 && selectedMuscles.every((muscle) =>
+    catalog.some((exercise) => exercise.muscles.includes(muscle)),
+  )
+}
+
+export function focusPlanOnMuscles(
+  plan: SessionPlan,
+  selectedMuscles: readonly string[],
+  catalog: readonly Exercise[],
+  availableCatalog: readonly Exercise[] = catalog,
+): SessionPlan {
+  const muscles = [...new Set(selectedMuscles.map((muscle) => muscle.trim()).filter(Boolean))]
+  if (muscles.length === 0) throw new Error('Select at least one muscle group.')
+  const available = exercisesForMuscles(availableCatalog, muscles)
+  const unavailable = muscles.filter((muscle) =>
+    !available.some((exercise) => exercise.muscles.includes(muscle)),
+  )
+  if (unavailable.length > 0) {
+    throw new Error(`No available exercises for: ${unavailable.join(', ')}.`)
+  }
+
+  const slots = allSlots(plan)
+  if (slots.length === 0) throw new Error('Cannot change the focus of an empty day.')
+  const usedIds = new Set<string>()
+  const replacements = new Map<string, Exercise>()
+  for (const [index, slot] of slots.entries()) {
+    const muscle = muscles[index % muscles.length]
+    if (!muscle) continue
+    const muscleOptions = available.filter((exercise) => exercise.muscles.includes(muscle))
+    const planned = catalog.find((exercise) => exercise.id === slot.exerciseId)
+    const samePattern = muscleOptions.filter((exercise) => exercise.pattern === planned?.pattern)
+    const options = samePattern.length > 0 ? samePattern : muscleOptions
+    const replacement = options.find((exercise) => !usedIds.has(exercise.id))
+      ?? options[index % options.length]
+    if (!replacement) throw new Error(`No available exercises for ${muscle}.`)
+    usedIds.add(replacement.id)
+    replacements.set(slot.slotId, replacement)
+  }
+
+  const replaceSlots = (items: readonly PlannedSlot[], blockTitle: string) =>
+    items.map((slot) => ({
+      ...slot,
+      blockTitle,
+      exerciseId: replacements.get(slot.slotId)?.id ?? slot.exerciseId,
+    }))
+  const mainItems = plan.mainBlocks.flatMap((block) => replaceSlots(block.items, 'Muscle focus'))
+
+  return {
+    ...plan,
+    emphasis: `Muscle focus: ${muscles.join(', ')}`,
+    focusMuscles: muscles,
+    warmup: replaceSlots(plan.warmup, 'Warm-up'),
+    mainBlocks: mainItems.length > 0
+      ? [{ id: `muscle-focus-${plan.date}`, title: 'Muscle focus', items: mainItems }]
+      : [],
+    finisher: replaceSlots(plan.finisher, 'Finisher'),
+  }
+}
+
 export function allSlots(plan: SessionPlan): PlannedSlot[] {
   return [
     ...plan.warmup,
