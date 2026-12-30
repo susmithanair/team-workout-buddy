@@ -207,7 +207,7 @@
     },
     "swapIds": ["db-curl", "backpack-row", "door-row"]
   },
-    {
+      {
     "id": "db-row",
     "youtubeUrl": "https://youtu.be/gfUg6qWohTk",
     "name": "Dumbbell Row",
