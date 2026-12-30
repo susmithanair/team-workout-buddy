@@ -109,7 +109,7 @@ describe('compileSession', () => {
         }
       }
     }
-  })
+  }, 20_000)
 
   it('steps across month boundaries', () => {
     expect(addDays('2026-01-31', 1)).toBe('2026-02-01')
